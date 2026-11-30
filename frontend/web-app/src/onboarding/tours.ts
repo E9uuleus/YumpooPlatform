@@ -45,7 +45,7 @@ export const TOURS: Record<TourId, TourDefinition> = {
       { target: at('project-title'), placement: 'bottom-start', title: '项目信息', description: '点击项目名查看负责人和创建时间。' },
       { target: at('project-sections'), placement: 'bottom-end', title: '项目菜单', description: '在工作项、统计、成员、动态和设置之间切换，设置本项目的通知提醒；负责人和公司管理员可以结束或归档项目，成员可以退出项目。', since: 5 },
       { target: at('work-item-views'), placement: 'bottom-start', title: '表格与看板', description: '表格适合批量编辑；在看板中拖动卡片即可推进状态，点击卡片上的标签直接修改字段，列头的 + 可在该状态下新建。' },
-      { target: at('work-item-toolbar'), placement: 'bottom-start', title: '工具栏', description: '「新增工作项」在表格顶部创建一条并直接改名，右侧 ▾ 可导入 Excel/CSV。导入前可预览重复处理和父项关系，提交失败会保留映射、预览和诊断信息。搜索和筛选也会匹配子工作项并展开父项。用「隐藏」勾选要显示的列，用「隐藏已完成」右侧 ▾ 按名称和色点选择哪些状态算已完成。表格可置灰或隐藏这些工作项，看板会隐藏对应列。这些视图设置只影响你自己。这里也可以排序、分组或恢复已归档的工作项。', since: 3 },
+      { target: at('work-item-toolbar'), placement: 'bottom-start', title: '工具栏', description: '「新增工作项」会在项目手动顺序的顶部插入一行，可直接改名或继续新增，右侧 ▾ 可导入 Excel/CSV。导入前可预览重复处理和父项关系，提交失败会保留映射、预览和诊断信息。搜索和筛选也会匹配子工作项并展开父项。用「隐藏」勾选要显示的列，用「隐藏已完成」右侧 ▾ 按名称和色点选择哪些状态算已完成。表格可置灰或隐藏这些工作项，看板会隐藏对应列。这些视图设置只影响你自己。这里也可以排序、分组或恢复已归档的工作项。', since: 3 },
       { target: at('work-item-table'), placement: 'top', title: '直接在表格里编辑', description: '点击状态、处理人、截止日期等单元格即可修改；勾选多行后，底部会出现批量操作栏。表格会自动补齐首屏内容，向下滚动可继续加载工作项。' },
       {
         target: at('work-item-row-drag'),

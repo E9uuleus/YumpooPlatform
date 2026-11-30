@@ -117,7 +117,9 @@ public interface WorkItemRepository {
     Optional<RankedProjectWorkItem> findProjectNeighborAfter(
             UUID companyId, UUID projectId, String projectSortKey, UUID excludedId);
 
-    Optional<RankedProjectWorkItem> findFirstProjectRank(UUID companyId, UUID projectId, UUID excludedId);
+    Optional<String> findFirstProjectSortKey(UUID companyId, UUID projectId);
+
+    void makeRoomAtProjectStart(UUID companyId, UUID projectId, int count);
 
     boolean projectSortKeyOccupied(UUID companyId, UUID projectId, String projectSortKey, UUID excludedId);
 

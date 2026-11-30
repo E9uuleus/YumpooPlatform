@@ -115,6 +115,26 @@ class WorkItemHttpIT {
     }
 
     @Test
+    void createAtExhaustedProjectStartPreservesOrderAndSupportsReplay() throws Exception {
+        String collection = "/api/v1/projects/" + PROJECT_ID + "/work-items";
+        created(mutate("POST", collection, member, workItemBody(tasksId, "previous"), null, UUID.randomUUID()));
+        created(mutate("POST", collection, member, workItemBody(tasksId, "first"), null, UUID.randomUUID()));
+        jdbc.sql(
+                        "UPDATE yumpoo.work_item SET project_sort_key=lpad('1',39,'0') WHERE project_id=:project AND title='first'")
+                .param("project", PROJECT_ID)
+                .update();
+        String body = workItemBody(tasksId, "new");
+        UUID key = UUID.randomUUID();
+        JsonNode createdItem = created(mutate("POST", collection, member, body, null, key));
+        assertThat(created(mutate("POST", collection, member, body, null, key))).isEqualTo(createdItem);
+        assertThat(jdbc.sql("SELECT title FROM yumpoo.work_item WHERE project_id=:project ORDER BY project_sort_key")
+                        .param("project", PROJECT_ID)
+                        .query(String.class)
+                        .list())
+                .containsExactly("new", "first", "previous");
+    }
+
+    @Test
     void tableSettingsRejectASecondWriterWithTheSameRevision() throws Exception {
         String path = "/api/v1/me/projects/" + PROJECT_ID + "/work-item-table-settings";
         String body = """
