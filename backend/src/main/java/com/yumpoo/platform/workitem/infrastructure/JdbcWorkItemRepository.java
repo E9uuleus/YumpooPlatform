@@ -517,17 +517,47 @@ public class JdbcWorkItemRepository implements WorkItemRepository {
     }
 
     @Override
-    public Optional<RankedProjectWorkItem> findFirstProjectRank(UUID companyId, UUID projectId, UUID excludedId) {
-        return jdbc.sql("SELECT id, project_sort_key FROM yumpoo.work_item "
-                        + "WHERE company_id=:companyId AND project_id=:projectId "
-                        + "AND deleted_at IS NULL AND id<>:excludedId "
-                        + "ORDER BY project_sort_key ASC, id ASC LIMIT 1")
+    public Optional<String> findFirstProjectSortKey(UUID companyId, UUID projectId) {
+        return jdbc.sql("""
+                        SELECT project_sort_key FROM yumpoo.work_item
+                        WHERE company_id=:companyId AND project_id=:projectId AND deleted_at IS NULL
+                        ORDER BY project_sort_key LIMIT 1
+                        """)
                 .param("companyId", companyId)
                 .param("projectId", projectId)
-                .param("excludedId", excludedId)
-                .query((rs, row) ->
-                        new RankedProjectWorkItem(rs.getObject("id", UUID.class), rs.getString("project_sort_key")))
+                .query(String.class)
                 .optional();
+    }
+
+    @Override
+    public void makeRoomAtProjectStart(UUID companyId, UUID projectId, int count) {
+        // Prefer a 100-row prefix. Expand only if its outer anchor is itself too close to zero.
+        jdbc.sql("""
+                        WITH boundary AS (
+                            SELECT coalesce((
+                                SELECT project_sort_key FROM (
+                                    SELECT project_sort_key, row_number() OVER (ORDER BY project_sort_key) AS pos
+                                    FROM yumpoo.work_item
+                                    WHERE company_id=:companyId AND project_id=:projectId AND deleted_at IS NULL
+                                ) ordered
+                                WHERE pos > 100 AND project_sort_key::numeric >= 2 * (pos + :count)
+                                ORDER BY project_sort_key LIMIT 1
+                            ), repeat('9', 39)) AS upper_key
+                        ), prefix AS (
+                            SELECT id, row_number() OVER (ORDER BY project_sort_key) AS pos,
+                                   div(upper_key::numeric, count(*) OVER () + :count + 1) AS step
+                            FROM yumpoo.work_item CROSS JOIN boundary
+                            WHERE company_id=:companyId AND project_id=:projectId
+                              AND deleted_at IS NULL AND project_sort_key < upper_key
+                        )
+                        UPDATE yumpoo.work_item w
+                        SET project_sort_key=lpad((prefix.step * (prefix.pos + :count))::text, 39, '0')
+                        FROM prefix WHERE w.id=prefix.id
+                        """)
+                .param("companyId", companyId)
+                .param("projectId", projectId)
+                .param("count", count)
+                .update();
     }
 
     @Override

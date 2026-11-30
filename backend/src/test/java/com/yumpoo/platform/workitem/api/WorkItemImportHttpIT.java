@@ -98,6 +98,43 @@ class WorkItemImportHttpIT {
     }
 
     @Test
+    void importMakesRoomBeyondDenseFirstHundredAndKeepsFileOrder() throws Exception {
+        ObjectNode[] seed = new ObjectNode[103];
+        for (int i = 0; i < seed.length; i++) {
+            seed[i] = row(i + 1, "seed-" + (i + 1), "NOT_STARTED", null, null);
+        }
+        ok(post(owner, request(false, "CREATE", List.of(), seed)));
+        jdbc.sql("""
+                        UPDATE yumpoo.work_item
+                        SET project_sort_key=lpad((CASE WHEN item_sequence=103 THEN 10000 ELSE item_sequence END)::text,39,'0')
+                        WHERE project_id=:project
+                        """).param("project", PROJECT_ID).update();
+
+        ok(post(
+                owner,
+                request(
+                        false,
+                        "CREATE",
+                        List.of(),
+                        row(1, "new-A", "NOT_STARTED", null, null),
+                        row(2, "new-B", "NOT_STARTED", null, null))));
+        var titles = jdbc.sql("SELECT title FROM yumpoo.work_item WHERE project_id=:project ORDER BY project_sort_key")
+                .param("project", PROJECT_ID)
+                .query(String.class)
+                .list();
+        assertThat(titles).hasSize(105).startsWith("new-A", "new-B");
+        for (int i = 1; i <= seed.length; i++) {
+            assertThat(titles.get(i + 1)).isEqualTo("seed-" + i);
+        }
+        assertThat(jdbc.sql(
+                                "SELECT project_sort_key::integer FROM yumpoo.work_item WHERE project_id=:project AND item_sequence=103")
+                        .param("project", PROJECT_ID)
+                        .query(Integer.class)
+                        .single())
+                .isEqualTo(10000);
+    }
+
+    @Test
     void dryRunWritesNothingAndTheCommitWritesDirectlyWithoutEventsOrNotifications() throws Exception {
         ObjectNode request = request(
                 false,

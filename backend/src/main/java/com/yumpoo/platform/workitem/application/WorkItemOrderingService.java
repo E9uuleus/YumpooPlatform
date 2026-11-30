@@ -350,6 +350,21 @@ public class WorkItemOrderingService {
         workItems.rewriteProjectSortKeys(companyId, projectId, replacements);
     }
 
+    // Callers hold the project order lock until all reserved positions are written.
+    List<String> allocateProjectStartKeys(UUID companyId, UUID projectId, int count) {
+        String first = workItems.findFirstProjectSortKey(companyId, projectId).orElse(null);
+        if (ProjectSortKey.evenlySpacedBetween(null, first, 1, count).isEmpty()) {
+            workItems.makeRoomAtProjectStart(companyId, projectId, count);
+            first = workItems.findFirstProjectSortKey(companyId, projectId).orElseThrow();
+        }
+        List<String> keys = new ArrayList<>(count);
+        for (int position = 1; position <= count; position++) {
+            keys.add(ProjectSortKey.evenlySpacedBetween(null, first, position, count)
+                    .orElseThrow());
+        }
+        return keys;
+    }
+
     RankAllocation allocateRank(
             UUID companyId,
             UUID projectId,

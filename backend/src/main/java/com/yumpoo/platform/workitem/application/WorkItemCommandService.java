@@ -11,7 +11,6 @@ import static com.yumpoo.platform.workitem.application.WorkItemEvents.changed;
 import static com.yumpoo.platform.workitem.application.WorkItemEvents.commonEventPayload;
 import static com.yumpoo.platform.workitem.application.WorkItemModels.*;
 import static com.yumpoo.platform.workitem.application.WorkItemRelationRepository.ParentChildRelation;
-import static com.yumpoo.platform.workitem.application.WorkItemRepository.RankedProjectWorkItem;
 import static com.yumpoo.platform.workitem.application.WorkItemRules.INVALID_WORK_ITEM_MESSAGE;
 import static com.yumpoo.platform.workitem.application.WorkItemRules.normalizeResolution;
 import static com.yumpoo.platform.workitem.application.WorkItemRules.priority;
@@ -44,7 +43,6 @@ import com.yumpoo.platform.workitem.application.content.ContentRepository;
 import com.yumpoo.platform.workitem.application.label.WorkItemLabelModels;
 import com.yumpoo.platform.workitem.application.label.WorkItemLabelRepository;
 import com.yumpoo.platform.workitem.domain.Content;
-import com.yumpoo.platform.workitem.domain.ProjectSortKey;
 import com.yumpoo.platform.workitem.domain.WorkItem;
 import com.yumpoo.platform.workitem.domain.WorkItemRankPlacement;
 import com.yumpoo.platform.workitem.domain.WorkItemStatusCategory;
@@ -281,14 +279,8 @@ public class WorkItemCommandService {
                 .rank();
         UUID workItemId = UUID.randomUUID();
         workItems.lockProjectOrder(project.companyId(), project.projectId());
-        String projectSortKey = ProjectSortKey.between(
-                        null,
-                        workItems
-                                .findFirstProjectRank(project.companyId(), project.projectId(), workItemId)
-                                .map(RankedProjectWorkItem::rank)
-                                .orElse(null))
-                .orElseThrow(() -> ApplicationException.withReason(
-                        StandardErrorCode.INVALID_STATE_TRANSITION, "PROJECT_ORDER_DENSE"));
+        String projectSortKey = ordering.allocateProjectStartKeys(project.companyId(), project.projectId(), 1)
+                .getFirst();
         long sequence = workItems.nextSequence(project.companyId(), project.projectId());
         WorkItem item;
         Instant now = clock.instant();

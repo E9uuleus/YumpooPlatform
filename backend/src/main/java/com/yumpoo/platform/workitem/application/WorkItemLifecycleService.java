@@ -4,7 +4,6 @@ import static com.yumpoo.platform.workitem.application.WorkItemCommands.Delete;
 import static com.yumpoo.platform.workitem.application.WorkItemCommands.Restore;
 import static com.yumpoo.platform.workitem.application.WorkItemEvents.lifecycleEventPayload;
 import static com.yumpoo.platform.workitem.application.WorkItemModels.*;
-import static com.yumpoo.platform.workitem.application.WorkItemRepository.RankedProjectWorkItem;
 import static com.yumpoo.platform.workitem.application.WorkItemRepository.RankedWorkItem;
 import static com.yumpoo.platform.workitem.application.WorkItemRules.invalidLifecycle;
 import static com.yumpoo.platform.workitem.application.WorkItemRules.normalizeDeleteReason;
@@ -26,7 +25,6 @@ import com.yumpoo.platform.workitem.application.content.ContentRepository;
 import com.yumpoo.platform.workitem.application.label.WorkItemLabelRepository;
 import com.yumpoo.platform.workitem.application.time.TimeTrackingService;
 import com.yumpoo.platform.workitem.domain.Content;
-import com.yumpoo.platform.workitem.domain.ProjectSortKey;
 import com.yumpoo.platform.workitem.domain.WorkItem;
 import com.yumpoo.platform.workitem.domain.WorkItemRankPlacement;
 import java.time.Clock;
@@ -220,14 +218,8 @@ public class WorkItemLifecycleService {
         workItems.lockProjectOrder(project.companyId(), project.projectId());
         String projectSortKey = before.projectSortKey();
         if (workItems.projectSortKeyOccupied(project.companyId(), project.projectId(), projectSortKey, before.id())) {
-            projectSortKey = ProjectSortKey.between(
-                            null,
-                            workItems
-                                    .findFirstProjectRank(project.companyId(), project.projectId(), before.id())
-                                    .map(RankedProjectWorkItem::rank)
-                                    .orElse(null))
-                    .orElseThrow(() -> ApplicationException.withReason(
-                            StandardErrorCode.INVALID_STATE_TRANSITION, "PROJECT_ORDER_DENSE"));
+            projectSortKey = ordering.allocateProjectStartKeys(project.companyId(), project.projectId(), 1)
+                    .getFirst();
         }
         WorkItem candidate;
         try {

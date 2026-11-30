@@ -33,7 +33,6 @@ import com.yumpoo.platform.workitem.application.label.WorkItemLabelModels;
 import com.yumpoo.platform.workitem.application.label.WorkItemLabelRepository;
 import com.yumpoo.platform.workitem.application.time.TimeTrackingRepository;
 import com.yumpoo.platform.workitem.domain.Content;
-import com.yumpoo.platform.workitem.domain.ProjectSortKey;
 import com.yumpoo.platform.workitem.domain.WorkItem;
 import com.yumpoo.platform.workitem.domain.WorkItemRankPlacement;
 import com.yumpoo.platform.workitem.domain.WorkItemRelation;
@@ -206,18 +205,11 @@ public class WorkItemImportService {
             }
         if (!lanes.isEmpty()) workItems.lockRankLanes(project.companyId(), project.projectId(), lanes);
 
-        String[] sortKeys = new String[creates.size()];
+        List<String> sortKeys = List.of();
         long[] sequences = new long[creates.size()];
         if (!creates.isEmpty()) {
             workItems.lockProjectOrder(project.companyId(), project.projectId());
-            String first = workItems
-                    .findFirstProjectRank(project.companyId(), project.projectId(), UUID.randomUUID())
-                    .map(WorkItemRepository.RankedProjectWorkItem::rank)
-                    .orElse(null);
-            for (int index = 0; index < sortKeys.length; index++)
-                sortKeys[index] = ProjectSortKey.evenlySpacedBetween(null, first, index + 1, sortKeys.length)
-                        .orElseThrow(() -> ApplicationException.withReason(
-                                StandardErrorCode.INVALID_STATE_TRANSITION, "PROJECT_ORDER_DENSE"));
+            sortKeys = ordering.allocateProjectStartKeys(project.companyId(), project.projectId(), creates.size());
             for (int index = 0; index < sequences.length; index++)
                 sequences[index] = workItems.nextSequence(project.companyId(), project.projectId());
         }
@@ -258,7 +250,7 @@ public class WorkItemImportService {
                                 planned.row().dueDate(),
                                 (LocalTime) null,
                                 rank,
-                                sortKeys[index],
+                                sortKeys.get(index),
                                 actor.userId(),
                                 now)
                         .assign(planned.row().assigneeUserIds(), actor.userId(), now)
