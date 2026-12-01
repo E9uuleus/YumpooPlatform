@@ -19,6 +19,8 @@ public final class TeamDashboardModels {
 
     public record TimesheetQuery(LocalDate from, LocalDate to, List<UUID> projectIds, List<UUID> userIds) {}
 
+    public record TimesheetReport(Timesheet sheet, String visibilityEtag, int hiddenMemberCount) {}
+
     public record TimesheetWorkItem(UUID id, UUID projectId, String projectName, String itemNo, String title) {}
 
     public record TimesheetEntry(

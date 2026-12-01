@@ -7,6 +7,7 @@ import { Download, Upload } from '@element-plus/icons-vue'
 import { useRouter } from 'vue-router'
 import type { TeamTimesheet } from '@yumpoo/api-client'
 import DayBreakdownPopover from './DayBreakdownPopover.vue'
+import TeamHiddenMembersButton from './TeamHiddenMembersButton.vue'
 import TeamPeriodPicker from './TeamPeriodPicker.vue'
 import YpAssignee from '../yp/YpAssignee.vue'
 import { formatTimestamp } from '../../design-system/dates'
@@ -16,9 +17,19 @@ import { buildTimesheet, dayBreakdown, heatMix, migratedDays, restrictTimesheet,
   type Period, type TimesheetRow } from './teamDashboardModel'
 import { staggerIn, useTweenedNumber, type StaggerFrom } from './teamMotion'
 
-const props = defineProps<{ sheet?: TeamTimesheet | undefined; loading: boolean; error: string; timezone: string; overtime?: boolean }>()
+const props = defineProps<{
+  sheet?: TeamTimesheet | undefined
+  loading: boolean
+  error: string
+  timezone: string
+  overtime?: boolean
+  showVisibility?: boolean
+  hiddenMemberCount: number
+  visibilityEtag?: string | undefined
+  confirmExport: (sheet: TeamTimesheet) => Promise<boolean>
+}>()
 const period = defineModel<Period>('period', { required: true })
-const emit = defineEmits<{ retry: [] }>()
+const emit = defineEmits<{ retry: []; editVisibility: [] }>()
 const router = useRouter()
 const hideEmpty = ref(false), exporting = ref(false)
 const picker = ref<InstanceType<typeof TeamPeriodPicker>>()
@@ -28,6 +39,8 @@ const columns = computed(() => props.sheet ? timesheetColumns(props.sheet, props
 const days = computed(() => columns.value.map(column => column.day))
 const fullModel = computed(() => props.sheet ? buildTimesheet(props.sheet) : { rows: [], dayTotals: {}, totalMs: 0 })
 const model = computed(() => props.overtime ? restrictTimesheet(fullModel.value, days.value) : fullModel.value)
+const noVisibleMembers = computed(() => props.hiddenMemberCount > 0 && !model.value.rows.length)
+const canExport = computed(() => Boolean(props.sheet && !props.loading && !props.error && days.value.length && !noVisibleMembers.value))
 const holidayMs = computed(() => columns.value.filter(column => column.holiday).reduce((sum, column) => sum + (model.value.dayTotals[column.day] ?? 0), 0))
 const today = computed(() => todayIn(props.timezone))
 const colors = computed(() => timesheetColors(props.sheet))
@@ -95,12 +108,19 @@ watch(() => Boolean(active.value), open => {
   document.addEventListener('pointerdown', closeDayOnOutside, true)
   document.addEventListener('keydown', closeDayOnEscape)
 })
-watch(() => props.sheet, async () => {
+let lastVisibilityEtag = props.visibilityEtag
+watch(() => props.sheet, async sheet => {
   active.value = undefined
+  if (sheet && props.visibilityEtag !== lastVisibilityEtag) {
+    const visibleIds = new Set(sheet.members.map(member => member.userId))
+    selected.value = new Set([...selected.value].filter(id => visibleIds.has(id)))
+    lastVisibilityEtag = props.visibilityEtag
+  }
   const from = enterFrom
   enterFrom = 'up'
   await nextTick()
-  if (grid.value?.tBodies[0] && sheetBox.value) staggerIn(grid.value.tBodies[0].rows, sheetBox.value, from)
+  const bodyRows = grid.value?.querySelectorAll('tbody > tr')
+  if (bodyRows && sheetBox.value) staggerIn(bodyRows, sheetBox.value, from)
 })
 onBeforeUnmount(stopListening)
 /** The dashboard hides this view with `v-show`, which would leave teleported popovers floating over the other view. */
@@ -108,15 +128,29 @@ function closePopovers() { active.value = undefined; picker.value?.close() }
 defineExpose({ closePopovers })
 
 async function exportExcel() {
-  if (!props.sheet || exporting.value) return
-  const picked = checkedRows.value, exported = picked.length ? picked : rows.value
+  const sheet = props.sheet, overtime = props.overtime
+  if (!sheet || !canExport.value || exporting.value) return
   exporting.value = true
   try {
+    if (!await props.confirmExport(sheet) || sheet !== props.sheet || overtime !== props.overtime || !canExport.value) return
+    const picked = checkedRows.value, exported = picked.length ? picked : rows.value
+    const exportDays = days.value, title = overtime ? '成员加班' : '成员工时'
+    const emptyScope = overtime ? '有加班' : '有工时'
+    const memberScopeLabel = props.hiddenMemberCount ? '当前可见成员' : '全部成员'
+    const visibleScope = props.hiddenMemberCount ? `${emptyScope}的可见成员` : `${emptyScope}成员`
+    const input = {
+      rows: exported,
+      days: exportDays,
+      timezone: sheet.timezone,
+      scopeLabel: '全部项目',
+      title,
+      nonWorkdays: new Set(columns.value.filter(column => column.rest).map(column => column.day)),
+      memberScopeLabel: picked.length ? picked.map(row => row.name).join('、') : hideEmpty.value ? visibleScope : memberScopeLabel,
+      exportedAt: formatTimestamp(new Date(), sheet.timezone),
+    }
     const { buildTimesheetWorkbook } = await import('./teamTimesheetExcel')
-    const title = props.overtime ? '成员加班' : '成员工时'
-    const blob = await buildTimesheetWorkbook({ rows: exported, days: days.value, timezone: props.sheet.timezone, scopeLabel: '全部项目', title, nonWorkdays: new Set(columns.value.filter(column => column.rest).map(column => column.day)),
-      memberScopeLabel: picked.length ? picked.map(row => row.name).join('、') : hideEmpty.value ? props.overtime ? '有加班成员' : '有工时成员' : '全部成员', exportedAt: formatTimestamp(new Date(), props.timezone) })
-    if (await saveExportFile(blob, exportFileName(`${title} ${days.value[0]}至${days.value[days.value.length - 1]}`, 'xlsx'), XLSX_TYPE)) ElMessage.success('已导出 Excel')
+    const blob = await buildTimesheetWorkbook(input)
+    if (await saveExportFile(blob, exportFileName(`${title} ${exportDays[0]}至${exportDays[exportDays.length - 1]}`, 'xlsx'), XLSX_TYPE)) ElMessage.success('已导出 Excel')
   } catch (reason) { ElMessage.error(reason instanceof Error && reason.message ? reason.message : '导出失败，请重试') }
   finally { exporting.value = false }
 }
@@ -144,6 +178,11 @@ async function exportExcel() {
         <el-checkbox v-model="hideEmpty">
           {{ overtime ? '隐藏无加班成员' : '隐藏无工时成员' }}
         </el-checkbox>
+        <TeamHiddenMembersButton
+          v-if="showVisibility"
+          :count="hiddenMemberCount"
+          @click="emit('editVisibility')"
+        />
         <el-button
           v-if="!overtime"
           :icon="Upload"
@@ -155,7 +194,7 @@ async function exportExcel() {
         <el-button
           :icon="Download"
           :loading="exporting"
-          :disabled="!sheet || loading || !days.length"
+          :disabled="!canExport"
           text
           @click="exportExcel"
         >
@@ -306,7 +345,19 @@ async function exportExcel() {
                 :colspan="columns.length + 3"
                 class="team-empty"
               >
-                {{ overtime ? days.length ? '当前周期没有成员加班' : '当前周期没有休息日或节假日' : model.rows.length ? '当前周期没有成员记录工时' : '当前没有成员' }}
+                <template v-if="noVisibleMembers && sheet && (!overtime || days.length)">
+                  当前没有可显示的成员
+                  <el-button
+                    type="primary"
+                    text
+                    @click="emit('editVisibility')"
+                  >
+                    调整隐藏名单
+                  </el-button>
+                </template>
+                <template v-else>
+                  {{ overtime ? days.length ? '当前周期没有成员加班' : '当前周期没有休息日或节假日' : model.rows.length ? '当前周期没有成员记录工时' : '当前没有成员' }}
+                </template>
               </td>
             </tr>
           </tbody>

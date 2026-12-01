@@ -356,7 +356,7 @@ class DashboardHttpIT {
     }
 
     @Test
-    void nonProjectCategoryTimeJoinsOwnAndUnfilteredTeamTimesheets() throws Exception {
+    void sharedTeamTimesheetVisibilityExcludesWorkAndCategoryTime() throws Exception {
         ActorFixture admin, outsider;
         try (var ignored =
                 RequestCorrelationContext.open(RequestCorrelation.root("team-categories-" + UUID.randomUUID()))) {
@@ -423,6 +423,90 @@ class DashboardHttpIT {
                 null));
         assertThat(filtered.path("categoryEntries").isEmpty()).isTrue();
         assertThat(filtered.path("entries").size()).isEqualTo(1);
+
+        String ownerPath = "/api/v1/admin/members/" + owner.userId();
+        String ownerVersion = ok(get(ownerPath, admin)).path("etag").asText();
+        ok(mutate(
+                "PUT",
+                ownerPath + "/platform-role",
+                admin,
+                "{\"role\":\"COMPANY_ADMIN\",\"reason\":\"team timesheet visibility fixture\"}",
+                ownerVersion,
+                UUID.randomUUID()));
+        var secondAdmin = actor(owner.userId());
+        String settingsPath = "/api/v1/company/team-dashboard/timesheet/view-settings";
+        String empty = "{\"hiddenUserIds\":[]}", hideMember = "{\"hiddenUserIds\":[\"" + member.userId() + "\"]}";
+        var initial = get(settingsPath, admin);
+        assertThat(initial.headers().firstValue("ETag")).contains("\"0\"");
+        assertThat(ok(initial).path("hiddenUserIds").isEmpty()).isTrue();
+        assertThat(get(settingsPath, member).statusCode()).isEqualTo(403);
+        assertThat(mutate("PUT", settingsPath, member, hideMember, "\"0\"", null)
+                        .statusCode())
+                .isEqualTo(403);
+        assertThat(mutate("PUT", settingsPath, admin, hideMember, null, null).statusCode())
+                .isEqualTo(428);
+        assertThat(mutate(
+                                "PUT",
+                                settingsPath,
+                                admin,
+                                "{\"hiddenUserIds\":[\"" + UUID.randomUUID() + "\"]}",
+                                "\"0\"",
+                                null)
+                        .statusCode())
+                .isEqualTo(422);
+
+        try (var executor = Executors.newFixedThreadPool(2)) {
+            var first = executor.submit(() -> mutate("PUT", settingsPath, admin, hideMember, "\"0\"", null));
+            var other = executor.submit(() -> mutate("PUT", settingsPath, secondAdmin, hideMember, "\"0\"", null));
+            assertThat(List.of(
+                            first.get(15, TimeUnit.SECONDS).statusCode(),
+                            other.get(15, TimeUnit.SECONDS).statusCode()))
+                    .containsExactlyInAnyOrder(200, 412);
+        }
+        var shared = ok(get(settingsPath, secondAdmin));
+        assertThat(shared.path("hiddenUserIds").get(0).asText())
+                .isEqualTo(member.userId().toString());
+        assertThat(shared.path("etag").asText()).isEqualTo("\"1\"");
+
+        var visibleResponse = mutate("POST", base, secondAdmin, sheetBody, null, null);
+        assertThat(visibleResponse.headers().firstValue("X-Timesheet-Visibility-ETag"))
+                .contains("\"1\"");
+        assertThat(visibleResponse.headers().firstValue("X-Timesheet-Hidden-Member-Count"))
+                .contains("1");
+        var visible = ok(visibleResponse);
+        assertThat(visible.path("entries").isEmpty()).isTrue();
+        assertThat(visible.path("workItems").isEmpty()).isTrue();
+        assertThat(visible.path("categoryEntries").size()).isEqualTo(1);
+        assertThat(visible.path("categoryEntries").get(0).path("userId").asText())
+                .isEqualTo(outsider.userId().toString());
+        assertThat(visible.path("members").toString())
+                .doesNotContain(member.userId().toString());
+        var explicit = ok(mutate(
+                "POST",
+                base,
+                admin,
+                sheetBody.replace("\"userIds\":[]", "\"userIds\":[\"" + member.userId() + "\"]"),
+                null,
+                null));
+        assertThat(explicit.path("members").isEmpty()).isTrue();
+        assertThat(explicit.path("entries").isEmpty()).isTrue();
+        assertThat(explicit.path("categoryEntries").isEmpty()).isTrue();
+        var personalAfter = ok(get("/api/v1/me/timesheet?from=2026-01-01&to=2026-01-07", member));
+        assertThat(personalAfter.path("entries")).isEqualTo(own.path("entries"));
+        assertThat(personalAfter.path("categoryEntries")).isEqualTo(own.path("categoryEntries"));
+
+        var allIds = json.createArrayNode();
+        sheet.path("members").forEach(row -> allIds.add(row.path("userId").asText()));
+        var hideAll = json.createObjectNode().set("hiddenUserIds", allIds).toString();
+        ok(mutate("PUT", settingsPath, admin, hideAll, "\"1\"", null));
+        var allHidden = ok(mutate("POST", base, admin, sheetBody, null, null));
+        assertThat(allHidden.path("members").isEmpty()).isTrue();
+        assertThat(allHidden.path("entries").isEmpty()).isTrue();
+        assertThat(allHidden.path("categoryEntries").isEmpty()).isTrue();
+        ok(mutate("PUT", settingsPath, admin, empty, "\"2\"", null));
+        var restored = ok(mutate("POST", base, secondAdmin, sheetBody, null, null));
+        assertThat(restored.path("entries")).isEqualTo(sheet.path("entries"));
+        assertThat(restored.path("categoryEntries")).isEqualTo(sheet.path("categoryEntries"));
     }
 
     @Test
@@ -1544,6 +1628,9 @@ class DashboardHttpIT {
     }
 
     private void cleanUp() {
+        jdbc.sql("DELETE FROM yumpoo.company_team_timesheet_view_setting WHERE company_id=:id")
+                .param("id", COMPANY_ID)
+                .update();
         jdbc.sql("DELETE FROM yumpoo.project_purge_run WHERE company_id=:id")
                 .param("id", COMPANY_ID)
                 .update();
