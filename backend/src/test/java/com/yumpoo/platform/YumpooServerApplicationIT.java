@@ -353,6 +353,7 @@ class YumpooServerApplicationIT {
                         "company",
                         "company_calendar_day",
                         "company_calendar_year",
+                        "company_team_timesheet_view_setting",
                         "content",
                         "content_catalog_version",
                         "desktop_auth_attempt",

@@ -44,6 +44,7 @@ public class TeamDashboardService {
     private final MinimalUserSnapshotQuery users;
     private final CompanyConfigurationQuery company;
     private final CompanyCalendarQuery calendar;
+    private final TeamTimesheetVisibilityService visibility;
     private final Clock clock;
 
     public TeamDashboardService(
@@ -52,12 +53,14 @@ public class TeamDashboardService {
             MinimalUserSnapshotQuery users,
             CompanyConfigurationQuery company,
             CompanyCalendarQuery calendar,
+            TeamTimesheetVisibilityService visibility,
             Clock clock) {
         this.projects = projects;
         this.work = work;
         this.users = users;
         this.company = company;
         this.calendar = calendar;
+        this.visibility = visibility;
         this.clock = clock;
     }
 
@@ -69,7 +72,7 @@ public class TeamDashboardService {
         return new Options(all, activeMembers(actor.companyId()), zone().getId());
     }
 
-    public Timesheet timesheet(CurrentActor actor, TimesheetQuery query) {
+    public TimesheetReport timesheet(CurrentActor actor, TimesheetQuery query) {
         var scope = scope(actor, ids(query == null ? null : query.projectIds(), MAX_PROJECTS, "projectIds"));
         if (query == null
                 || query.from() == null
@@ -78,10 +81,16 @@ public class TeamDashboardService {
                 || ChronoUnit.DAYS.between(query.from(), query.to()) >= MAX_DAYS)
             throw invalid("to", "统计区间需在 1–93 天之间");
         var userIds = ids(query.userIds(), MAX_USERS, "userIds");
+        var view = visibility.get(actor);
+        Set<UUID> hidden = Set.copyOf(view.hiddenUserIds());
         ZoneId zone = zone();
         Instant asOf = clock.instant();
         var entries =
-                work.timeEntries(actor, List.copyOf(scope.keySet()), userIds, query.from(), query.to(), zone, asOf);
+                work
+                        .timeEntries(actor, List.copyOf(scope.keySet()), userIds, query.from(), query.to(), zone, asOf)
+                        .stream()
+                        .filter(entry -> !hidden.contains(entry.userId()))
+                        .toList();
         Map<UUID, TimesheetWorkItem> items = new LinkedHashMap<>();
         entries.forEach(e -> items.putIfAbsent(
                 e.workItemId(),
@@ -89,6 +98,7 @@ public class TeamDashboardService {
                         e.workItemId(), e.projectId(), scope.get(e.projectId()).name(), e.itemNo(), e.title())));
         // 有项目筛选时，只保留关联到这些项目的分类工时。
         var categories = work.categoryEntries(actor, userIds, query.from(), query.to(), zone, asOf).stream()
+                .filter(entry -> !hidden.contains(entry.userId()))
                 .filter(e -> query.projectIds() == null
                         || query.projectIds().isEmpty()
                         || e.projectId() != null && scope.containsKey(e.projectId()))
@@ -97,12 +107,14 @@ public class TeamDashboardService {
                         entries.stream().map(TeamWorkQuery.TimeEntry::userId),
                         categories.stream().map(TeamWorkQuery.CategoryEntry::userId))
                 .collect(Collectors.toCollection(LinkedHashSet::new));
-        return new Timesheet(
+        var sheet = new Timesheet(
                 query.from(),
                 query.to(),
                 zone.getId(),
                 asOf,
-                members(actor.companyId(), userIds, withTime),
+                members(actor.companyId(), userIds, withTime).stream()
+                        .filter(member -> !hidden.contains(member.userId()))
+                        .toList(),
                 List.copyOf(items.values()),
                 entries.stream()
                         .map(e -> new TimesheetEntry(
@@ -110,6 +122,7 @@ public class TeamDashboardService {
                         .toList(),
                 Timesheet.categories(categories, names(scope)),
                 CalendarDay.of(calendar.days(query.from(), query.to())));
+        return new TimesheetReport(sheet, view.etag(), hidden.size());
     }
 
     private static Map<UUID, String> names(Map<UUID, MemberProjectQuery.Project> scope) {

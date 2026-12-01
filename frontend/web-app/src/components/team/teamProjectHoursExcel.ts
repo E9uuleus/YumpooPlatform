@@ -3,7 +3,7 @@ import { XLSX_TYPE } from '../dashboard/exportFile'
 import { hours, weekday, type ProjectHoursRow } from './teamDashboardModel'
 import { BORDER, BRAND, HOURS_FORMAT, TOTAL, WHITE } from './teamTimesheetExcel'
 
-export interface ProjectHoursWorkbookInput { rows: ProjectHoursRow[]; days: string[]; timezone: string; exportedAt: string }
+export interface ProjectHoursWorkbookInput { rows: ProjectHoursRow[]; days: string[]; timezone: string; exportedAt: string; memberScopeLabel: string }
 
 export async function buildProjectHoursWorkbook(input: ProjectHoursWorkbookInput): Promise<Blob> {
   const module = await import('exceljs')
@@ -16,7 +16,7 @@ export async function buildProjectHoursWorkbook(input: ProjectHoursWorkbookInput
   sheet.getCell(1, 1).value = `项目工时统计（小时） ${input.days[0]} 至 ${input.days[input.days.length - 1]}`
   sheet.getCell(1, 1).font = { bold: true, size: 14 }
   sheet.mergeCells(2, 1, 2, lastColumn)
-  sheet.getCell(2, 1).value = `时区 ${input.timezone} · 导出时间 ${input.exportedAt}`
+  sheet.getCell(2, 1).value = `时区 ${input.timezone} · 成员范围：${input.memberScopeLabel} · 导出时间 ${input.exportedAt}`
   sheet.getCell(2, 1).font = { color: { argb: 'FF5B6070' } }
   const header = sheet.getRow(3)
   header.values = ['项目', '成员 / 分类', '合计', ...input.days.map(day => `${day.slice(5)} ${weekday(day)}`)]

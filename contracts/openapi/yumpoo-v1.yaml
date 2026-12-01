@@ -1485,7 +1485,7 @@ paths:
         - TeamDashboard
       operationId: queryTeamTimesheet
       summary: 按成员、自然日与工作项统计计入时长
-      description: 仅公司管理员可用。按公司时区切分自然日，跨日记录按重叠时长拆分；运行中计时统计到 asOf，时长为按并行均摊后的计入时长。projectIds 为空表示全公司项目（含已归档），userIds 为空表示在职成员及区间内有计时的成员。区间最多 93 天，排除已删除工作项。categoryEntries 返回分类工时；有项目筛选时只含关联到这些项目的分类工时。
+      description: 仅公司管理员可用。按公司时区切分自然日，跨日记录按重叠时长拆分；运行中计时统计到 asOf，时长为按并行均摊后的计入时长。projectIds 为空表示全公司项目（含已归档），userIds 为空表示在职成员及区间内有计时的成员。所有成员范围均排除公司共享名单中的成员及其工时。区间最多 93 天，排除已删除工作项。categoryEntries 返回分类工时；有项目筛选时只含关联到这些项目的分类工时。
       security:
         - sessionCookie: []
       parameters:
@@ -1504,6 +1504,16 @@ paths:
               schema:
                 type: string
               description: 固定为 no-store。
+            X-Timesheet-Visibility-ETag:
+              description: 该报表使用的公司隐藏名单版本。
+              schema:
+                type: string
+                pattern: ^"[0-9]+"$
+            X-Timesheet-Hidden-Member-Count:
+              description: 该版本名单中的成员数，适用于所有统计周期。
+              schema:
+                type: integer
+                minimum: 0
           content:
             application/json:
               schema:
@@ -1516,6 +1526,76 @@ paths:
           $ref: "#/components/responses/Forbidden"
         "422":
           $ref: "#/components/responses/ValidationFailed"
+  /company/team-dashboard/timesheet/view-settings:
+    get:
+      tags:
+        - TeamDashboard
+      operationId: getTeamTimesheetViewSettings
+      summary: 查看公司共享的工时报表隐藏名单
+      description: 仅公司管理员（含平台管理员）可用。未保存时返回空名单和版本 "0"。
+      security:
+        - sessionCookie: []
+      responses:
+        "200":
+          description: 当前共享名单及版本。
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+              description: 固定为 no-store。
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TeamTimesheetViewSettings"
+        "401":
+          $ref: "#/components/responses/AuthenticationRequired"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+    put:
+      tags:
+        - TeamDashboard
+      operationId: updateTeamTimesheetViewSettings
+      summary: 替换公司共享的工时报表隐藏名单
+      description: 仅公司管理员（含平台管理员）可用。应用于团队的成员工时、加班统计、项目工时及导出。空名单恢复所有成员。新增成员须属于当前公司。
+      security:
+        - sessionCookie: []
+      parameters:
+        - $ref: "#/components/parameters/XsrfToken"
+        - $ref: "#/components/parameters/IfMatch"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TeamTimesheetViewSettingsUpdate"
+      responses:
+        "200":
+          description: 保存后的共享名单及版本。
+          headers:
+            Cache-Control:
+              schema:
+                type: string
+              description: 固定为 no-store。
+            ETag:
+              $ref: "#/components/headers/ETag"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TeamTimesheetViewSettings"
+        "400":
+          $ref: "#/components/responses/MalformedRequest"
+        "401":
+          $ref: "#/components/responses/AuthenticationRequired"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "412":
+          $ref: "#/components/responses/VersionConflict"
+        "422":
+          $ref: "#/components/responses/ValidationFailed"
+        "428":
+          $ref: "#/components/responses/PreconditionRequired"
   /company/team-dashboard/workload/query:
     post:
       tags:
@@ -11734,6 +11814,34 @@ components:
         userIds:
           type: array
           maxItems: 1000
+          uniqueItems: true
+          items:
+            type: string
+            format: uuid
+    TeamTimesheetViewSettings:
+      type: object
+      additionalProperties: false
+      required:
+        - hiddenUserIds
+        - etag
+      properties:
+        hiddenUserIds:
+          type: array
+          uniqueItems: true
+          items:
+            type: string
+            format: uuid
+        etag:
+          type: string
+          pattern: ^"[0-9]+"$
+    TeamTimesheetViewSettingsUpdate:
+      type: object
+      additionalProperties: false
+      required:
+        - hiddenUserIds
+      properties:
+        hiddenUserIds:
+          type: array
           uniqueItems: true
           items:
             type: string

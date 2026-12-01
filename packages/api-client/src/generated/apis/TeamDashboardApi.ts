@@ -22,6 +22,8 @@ import type {
   TeamMemberTasksQuery,
   TeamTimesheet,
   TeamTimesheetQuery,
+  TeamTimesheetViewSettings,
+  TeamTimesheetViewSettingsUpdate,
   TeamWorkload,
   TeamWorkloadQuery,
 } from '../models/index';
@@ -42,6 +44,10 @@ import {
     TeamTimesheetToJSON,
     TeamTimesheetQueryFromJSON,
     TeamTimesheetQueryToJSON,
+    TeamTimesheetViewSettingsFromJSON,
+    TeamTimesheetViewSettingsToJSON,
+    TeamTimesheetViewSettingsUpdateFromJSON,
+    TeamTimesheetViewSettingsUpdateToJSON,
     TeamWorkloadFromJSON,
     TeamWorkloadToJSON,
     TeamWorkloadQueryFromJSON,
@@ -67,6 +73,12 @@ export interface QueryTeamTimesheetRequest {
 export interface QueryTeamWorkloadRequest {
     xXSRFTOKEN: string;
     teamWorkloadQuery: TeamWorkloadQuery;
+}
+
+export interface UpdateTeamTimesheetViewSettingsRequest {
+    xXSRFTOKEN: string;
+    ifMatch: string;
+    teamTimesheetViewSettingsUpdate: TeamTimesheetViewSettingsUpdate;
 }
 
 /**
@@ -102,6 +114,37 @@ export class TeamDashboardApi extends runtime.BaseAPI {
      */
     async getTeamDashboardOptions(initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<TeamDashboardOptions> {
         const response = await this.getTeamDashboardOptionsRaw(initOverrides);
+        return await response.value();
+    }
+
+    /**
+     * 仅公司管理员（含平台管理员）可用。未保存时返回空名单和版本 \"0\"。
+     * 查看公司共享的工时报表隐藏名单
+     */
+    async getTeamTimesheetViewSettingsRaw(initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<TeamTimesheetViewSettings>> {
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+
+        let urlPath = `/company/team-dashboard/timesheet/view-settings`;
+
+        const response = await this.request({
+            path: urlPath,
+            method: 'GET',
+            headers: headerParameters,
+            query: queryParameters,
+        }, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => TeamTimesheetViewSettingsFromJSON(jsonValue));
+    }
+
+    /**
+     * 仅公司管理员（含平台管理员）可用。未保存时返回空名单和版本 \"0\"。
+     * 查看公司共享的工时报表隐藏名单
+     */
+    async getTeamTimesheetViewSettings(initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<TeamTimesheetViewSettings> {
+        const response = await this.getTeamTimesheetViewSettingsRaw(initOverrides);
         return await response.value();
     }
 
@@ -221,7 +264,7 @@ export class TeamDashboardApi extends runtime.BaseAPI {
     }
 
     /**
-     * 仅公司管理员可用。按公司时区切分自然日，跨日记录按重叠时长拆分；运行中计时统计到 asOf，时长为按并行均摊后的计入时长。projectIds 为空表示全公司项目（含已归档），userIds 为空表示在职成员及区间内有计时的成员。区间最多 93 天，排除已删除工作项。categoryEntries 返回分类工时；有项目筛选时只含关联到这些项目的分类工时。
+     * 仅公司管理员可用。按公司时区切分自然日，跨日记录按重叠时长拆分；运行中计时统计到 asOf，时长为按并行均摊后的计入时长。projectIds 为空表示全公司项目（含已归档），userIds 为空表示在职成员及区间内有计时的成员。所有成员范围均排除公司共享名单中的成员及其工时。区间最多 93 天，排除已删除工作项。categoryEntries 返回分类工时；有项目筛选时只含关联到这些项目的分类工时。
      * 按成员、自然日与工作项统计计入时长
      */
     async queryTeamTimesheetRaw(requestParameters: QueryTeamTimesheetRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<TeamTimesheet>> {
@@ -264,7 +307,7 @@ export class TeamDashboardApi extends runtime.BaseAPI {
     }
 
     /**
-     * 仅公司管理员可用。按公司时区切分自然日，跨日记录按重叠时长拆分；运行中计时统计到 asOf，时长为按并行均摊后的计入时长。projectIds 为空表示全公司项目（含已归档），userIds 为空表示在职成员及区间内有计时的成员。区间最多 93 天，排除已删除工作项。categoryEntries 返回分类工时；有项目筛选时只含关联到这些项目的分类工时。
+     * 仅公司管理员可用。按公司时区切分自然日，跨日记录按重叠时长拆分；运行中计时统计到 asOf，时长为按并行均摊后的计入时长。projectIds 为空表示全公司项目（含已归档），userIds 为空表示在职成员及区间内有计时的成员。所有成员范围均排除公司共享名单中的成员及其工时。区间最多 93 天，排除已删除工作项。categoryEntries 返回分类工时；有项目筛选时只含关联到这些项目的分类工时。
      * 按成员、自然日与工作项统计计入时长
      */
     async queryTeamTimesheet(requestParameters: QueryTeamTimesheetRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<TeamTimesheet> {
@@ -321,6 +364,69 @@ export class TeamDashboardApi extends runtime.BaseAPI {
      */
     async queryTeamWorkload(requestParameters: QueryTeamWorkloadRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<TeamWorkload> {
         const response = await this.queryTeamWorkloadRaw(requestParameters, initOverrides);
+        return await response.value();
+    }
+
+    /**
+     * 仅公司管理员（含平台管理员）可用。应用于团队的成员工时、加班统计、项目工时及导出。空名单恢复所有成员。新增成员须属于当前公司。
+     * 替换公司共享的工时报表隐藏名单
+     */
+    async updateTeamTimesheetViewSettingsRaw(requestParameters: UpdateTeamTimesheetViewSettingsRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<runtime.ApiResponse<TeamTimesheetViewSettings>> {
+        if (requestParameters['xXSRFTOKEN'] == null) {
+            throw new runtime.RequiredError(
+                'xXSRFTOKEN',
+                'Required parameter "xXSRFTOKEN" was null or undefined when calling updateTeamTimesheetViewSettings().'
+            );
+        }
+
+        if (requestParameters['ifMatch'] == null) {
+            throw new runtime.RequiredError(
+                'ifMatch',
+                'Required parameter "ifMatch" was null or undefined when calling updateTeamTimesheetViewSettings().'
+            );
+        }
+
+        if (requestParameters['teamTimesheetViewSettingsUpdate'] == null) {
+            throw new runtime.RequiredError(
+                'teamTimesheetViewSettingsUpdate',
+                'Required parameter "teamTimesheetViewSettingsUpdate" was null or undefined when calling updateTeamTimesheetViewSettings().'
+            );
+        }
+
+        const queryParameters: any = {};
+
+        const headerParameters: runtime.HTTPHeaders = {};
+
+        headerParameters['Content-Type'] = 'application/json';
+
+        if (requestParameters['xXSRFTOKEN'] != null) {
+            headerParameters['X-XSRF-TOKEN'] = String(requestParameters['xXSRFTOKEN']);
+        }
+
+        if (requestParameters['ifMatch'] != null) {
+            headerParameters['If-Match'] = String(requestParameters['ifMatch']);
+        }
+
+
+        let urlPath = `/company/team-dashboard/timesheet/view-settings`;
+
+        const response = await this.request({
+            path: urlPath,
+            method: 'PUT',
+            headers: headerParameters,
+            query: queryParameters,
+            body: TeamTimesheetViewSettingsUpdateToJSON(requestParameters['teamTimesheetViewSettingsUpdate']),
+        }, initOverrides);
+
+        return new runtime.JSONApiResponse(response, (jsonValue) => TeamTimesheetViewSettingsFromJSON(jsonValue));
+    }
+
+    /**
+     * 仅公司管理员（含平台管理员）可用。应用于团队的成员工时、加班统计、项目工时及导出。空名单恢复所有成员。新增成员须属于当前公司。
+     * 替换公司共享的工时报表隐藏名单
+     */
+    async updateTeamTimesheetViewSettings(requestParameters: UpdateTeamTimesheetViewSettingsRequest, initOverrides?: RequestInit | runtime.InitOverrideFunction): Promise<TeamTimesheetViewSettings> {
+        const response = await this.updateTeamTimesheetViewSettingsRaw(requestParameters, initOverrides);
         return await response.value();
     }
 

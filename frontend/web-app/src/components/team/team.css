@@ -3,7 +3,7 @@
 .team-view{display:flex;flex-direction:column;flex:1;min-height:0;animation:team-view-in 320ms var(--yp-ease-standard) backwards}
 .team-view--workload{--team-enter-x:14px}
 .team-toolbar{gap:10px}
-.team-toolbar__end{display:flex;align-items:center;gap:16px;margin-left:auto}
+.team-toolbar__end{display:flex;align-items:center;flex-wrap:wrap;gap:8px 16px;margin-left:auto}
 .team-period{display:inline-flex;align-items:center;gap:2px}
 .team-period .el-button+.el-button{margin-left:0}
 .team-period__label{display:inline-flex;align-items:center;gap:6px;height:var(--yp-control-height-medium);padding:0 10px;border:0;border-radius:var(--yp-radius-sm);background:transparent;color:var(--yp-text-primary);font:600 13px/1 var(--yp-font-mono);white-space:nowrap;cursor:pointer;transition:background-color var(--yp-motion-fast) var(--yp-ease-standard)}
