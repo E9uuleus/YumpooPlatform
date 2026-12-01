@@ -1,7 +1,8 @@
 import { usePageLoad } from '../../brand/page-progress'
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, ref, shallowRef, watch } from 'vue'
 import { useRoute } from 'vue-router'
-import { readCsrfToken, type TeamDashboardOptions, type TeamMemberTask, type TeamTimesheet, type TeamWorkload } from '@yumpoo/api-client'
+import { ElMessage } from 'element-plus'
+import { readCsrfToken, type TeamDashboardOptions, type TeamMemberTask, type TeamTimesheet, type TeamTimesheetViewSettings, type TeamWorkload } from '@yumpoo/api-client'
 import { teamDashboardApi } from '../../api/client'
 import { problemMessage, toApiProblem } from '../../api/problems'
 import { useSession } from '../../composables/useSession'
@@ -9,7 +10,6 @@ import { periodFor, todayIn, toApiDate, type Period } from './teamDashboardModel
 
 export interface MemberTasks { items: TeamMemberTask[]; total: number; loading: boolean; error: string }
 
-/** Company-wide team reporting; the view has no project or member filter, so every query sends empty sets. */
 export function useTeamDashboard() {
   const pageLoad = usePageLoad()
   const session = useSession()
@@ -19,7 +19,10 @@ export function useTeamDashboard() {
   const options = ref<TeamDashboardOptions>(), optionsError = ref('')
   const period = ref<Period>(periodFor('WEEK', linkedDate() ?? todayIn(session.authentication.value?.company.timezone ?? 'Asia/Shanghai')))
   watch(() => route.query.date, () => { const date = linkedDate(); if (date) period.value = periodFor(period.value.kind, date) })
-  const timesheet = ref<TeamTimesheet>(), timesheetLoading = ref(false), timesheetError = ref('')
+  const report = shallowRef<{ sheet: TeamTimesheet; visibilityEtag: string }>()
+  const timesheet = computed(() => report.value?.sheet)
+  const visibilityEtag = computed(() => report.value?.visibilityEtag)
+  const hiddenMemberCount = ref(0), timesheetLoading = ref(false), timesheetError = ref('')
   const workload = ref<TeamWorkload>(), workloadLoading = ref(false), workloadError = ref('')
   const tasks = ref(new Map<string, MemberTasks>())
   let timesheetToken = 0, workloadToken = 0
@@ -30,14 +33,50 @@ export function useTeamDashboard() {
     optionsError.value = ''
     try { options.value = await teamDashboardApi.getTeamDashboardOptions() } catch (reason) { optionsError.value = await message(reason) }
   }
-  async function loadTimesheet() {
+  async function loadTimesheet(invalidate = false) {
     const token = ++timesheetToken; timesheetLoading.value = true; timesheetError.value = ''
+    if (invalidate) report.value = undefined
     try {
-      const result = await teamDashboardApi.queryTeamTimesheet({ xXSRFTOKEN: csrf(), teamTimesheetQuery: {
+      const response = await teamDashboardApi.queryTeamTimesheetRaw({ xXSRFTOKEN: csrf(), teamTimesheetQuery: {
         from: toApiDate(period.value.from), to: toApiDate(period.value.to), projectIds: new Set(), userIds: new Set() } })
-      if (token === timesheetToken) timesheet.value = result
-    } catch (reason) { if (token === timesheetToken) timesheetError.value = await message(reason) }
+      const etag = response.raw.headers.get('X-Timesheet-Visibility-ETag')
+      const count = response.raw.headers.get('X-Timesheet-Hidden-Member-Count')
+      if (!etag || count === null || !/^\d+$/.test(count)) {
+        if (token === timesheetToken) timesheetError.value = '无法读取工时报表的共享设置版本，请刷新后重试'
+        return
+      }
+      const sheet = await response.value()
+      if (token !== timesheetToken) return
+      report.value = { sheet, visibilityEtag: etag }
+      hiddenMemberCount.value = Number(count)
+    } catch (reason) {
+      const detail = await message(reason)
+      if (token === timesheetToken) timesheetError.value = detail
+    }
     finally { if (token === timesheetToken) timesheetLoading.value = false }
+  }
+
+  function syncVisibility(settings: TeamTimesheetViewSettings) {
+    if (report.value?.visibilityEtag === settings.etag) return
+    hiddenMemberCount.value = settings.hiddenUserIds.size
+    void loadTimesheet(true)
+  }
+
+  async function confirmTimesheetExport(sheet: TeamTimesheet) {
+    const snapshot = report.value
+    const token = timesheetToken
+    if (!snapshot || snapshot.sheet !== sheet || timesheetLoading.value || timesheetError.value) return false
+    try {
+      const settings = await teamDashboardApi.getTeamTimesheetViewSettings()
+      if (token !== timesheetToken || timesheetError.value) return false
+      if (settings.etag === snapshot.visibilityEtag) return true
+      syncVisibility(settings)
+      ElMessage.warning('共享设置已更新，请确认导出范围后重试')
+    } catch (reason) {
+      const detail = await message(reason)
+      if (token === timesheetToken) timesheetError.value = `无法确认共享设置。请刷新后再导出。${detail}`
+    }
+    return false
   }
   async function loadWorkload() {
     const token = ++workloadToken; workloadLoading.value = true; workloadError.value = ''
@@ -68,6 +107,6 @@ export function useTeamDashboard() {
   onBeforeUnmount(() => { ++timesheetToken; ++workloadToken })
   void pageLoad.track(() => Promise.all([loadOptions(), loadTimesheet(), loadWorkload()]))
 
-  return { options, optionsError, timezone, period, timesheet, timesheetLoading, timesheetError,
-    workload, workloadLoading, workloadError, tasks, loadTimesheet, loadWorkload, loadTasks, refresh }
+  return { options, optionsError, timezone, period, timesheet, timesheetLoading, timesheetError, visibilityEtag, hiddenMemberCount,
+    workload, workloadLoading, workloadError, tasks, loadTimesheet, loadWorkload, loadTasks, syncVisibility, confirmTimesheetExport, refresh }
 }

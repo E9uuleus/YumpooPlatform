@@ -5,7 +5,7 @@ import type { TeamMemberTask, TeamMemberTaskPage, TeamWorkload } from '@yumpoo/a
 import TeamWorkloadView from './TeamWorkload.vue'
 import { useTeamDashboard } from './useTeamDashboard'
 
-const api = vi.hoisted(() => ({ getTeamDashboardOptions: vi.fn(), queryTeamTimesheet: vi.fn(), queryTeamWorkload: vi.fn(), queryTeamMemberTasks: vi.fn() }))
+const api = vi.hoisted(() => ({ getTeamDashboardOptions: vi.fn(), queryTeamTimesheetRaw: vi.fn(), queryTeamWorkload: vi.fn(), queryTeamMemberTasks: vi.fn() }))
 vi.mock('../../api/client', () => ({ teamDashboardApi: api }))
 vi.mock('../../composables/useSession', () => ({ useSession: () => ({ authentication: ref({ company: { timezone: 'Asia/Shanghai' } }) }) }))
 vi.mock('vue-router', () => ({ useRouter: () => ({ push: vi.fn() }), useRoute: () => ({ query: {} }) }))
@@ -23,6 +23,9 @@ let wrapper: ReturnType<typeof mount>, team: ReturnType<typeof useTeamDashboard>
 beforeEach(async () => {
   vi.useFakeTimers(); vi.resetAllMocks()
   api.getTeamDashboardOptions.mockResolvedValue({ projects: [], members: [], timezone: 'Asia/Shanghai' })
+  api.queryTeamTimesheetRaw.mockResolvedValue({ raw: { headers: new Headers({
+    'X-Timesheet-Visibility-ETag': '"0"', 'X-Timesheet-Hidden-Member-Count': '0',
+  }) }, value: async () => ({ members: [] }) })
   api.queryTeamWorkload.mockImplementation(async () => workload())
   api.queryTeamMemberTasks.mockResolvedValue(page('刷新前任务'))
   wrapper = mount(defineComponent({ setup() {

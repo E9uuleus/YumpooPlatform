@@ -16,7 +16,8 @@ const sheet = (): TeamTimesheet => ({
   ],
 })
 const mountSheet = (overtime = false) => mount(TeamTimesheetView, {
-  props: { sheet: sheet(), loading: false, error: '', timezone: 'Asia/Shanghai', overtime, period: { kind: 'WEEK', from: '2026-10-05', to: '2026-10-11' } },
+  props: { sheet: sheet(), loading: false, error: '', timezone: 'Asia/Shanghai', overtime, hiddenMemberCount: 0,
+    confirmExport: async () => true, period: { kind: 'WEEK', from: '2026-10-05', to: '2026-10-11' } },
   global: { stubs: { TeamPeriodPicker: true, YpAssignee: true, DayBreakdownPopover: true }, directives: { loading: () => undefined } },
 })
 
@@ -46,4 +47,23 @@ describe('成员工时表的迁入工时', () => {
     expect(overtime.findAll('button').some(button => button.text() === '迁入工时')).toBe(false)
     overtime.unmount()
   })
+})
+
+it('名单双向调整时清除隐藏成员的旧勾选，并可从空态恢复', async () => {
+  const wrapper = mountSheet()
+  const exportButton = () => wrapper.findAll('button').find(button => button.text().includes('导出'))!
+  await wrapper.setProps({ visibilityEtag: '"0"' })
+  await wrapper.get('tbody input[type=checkbox]').setValue(true)
+  expect(exportButton().text()).toBe('导出所选（1）')
+
+  await wrapper.setProps({ sheet: { ...sheet(), members: [], entries: [], categoryEntries: [] }, hiddenMemberCount: 1, visibilityEtag: '"1"' })
+  expect(exportButton().attributes('disabled')).toBeDefined()
+  const adjust = wrapper.findAll('button').find(button => button.text() === '调整隐藏名单')!
+  await adjust.trigger('click')
+  expect(wrapper.emitted('editVisibility')).toHaveLength(1)
+
+  await wrapper.setProps({ sheet: sheet(), hiddenMemberCount: 0, visibilityEtag: '"2"' })
+  expect(exportButton().text()).toBe('导出 Excel')
+  expect(exportButton().attributes('disabled')).toBeUndefined()
+  wrapper.unmount()
 })

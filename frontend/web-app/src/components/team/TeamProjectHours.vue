@@ -6,6 +6,7 @@ import { ElButton, ElIcon, ElMessage } from 'element-plus'
 import { ArrowDown, ArrowRight, Download } from '@element-plus/icons-vue'
 import type { TeamTimesheet } from '@yumpoo/api-client'
 import YpAssignee from '../yp/YpAssignee.vue'
+import TeamHiddenMembersButton from './TeamHiddenMembersButton.vue'
 import TeamPeriodPicker from './TeamPeriodPicker.vue'
 import { formatTimestamp } from '../../design-system/dates'
 import { exportFileName, saveExportFile, XLSX_TYPE } from '../dashboard/exportFile'
@@ -13,12 +14,20 @@ import { categoryOf, NON_PROJECT_KEY } from '../timer/timeCategories'
 import { buildProjectHours, heatMix, shortHours, timesheetColors, timesheetColumns, todayIn, type Period } from './teamDashboardModel'
 
 /** Company-wide hours per project from the same team timesheet; a project expands into its members and linked categories. */
-const props = defineProps<{ sheet?: TeamTimesheet | undefined; loading: boolean; error: string; timezone: string }>()
+const props = defineProps<{
+  sheet?: TeamTimesheet | undefined
+  loading: boolean
+  error: string
+  timezone: string
+  hiddenMemberCount: number
+  confirmExport: (sheet: TeamTimesheet) => Promise<boolean>
+}>()
 const period = defineModel<Period>('period', { required: true })
-const emit = defineEmits<{ retry: [] }>()
+const emit = defineEmits<{ retry: []; editVisibility: [] }>()
 const expanded = ref(new Set<string>()), exporting = ref(false)
 const columns = computed(() => props.sheet ? timesheetColumns(props.sheet) : [])
 const model = computed(() => props.sheet ? buildProjectHours(props.sheet) : { rows: [], dayTotals: {}, totalMs: 0 })
+const canExport = computed(() => Boolean(props.sheet && !props.loading && !props.error && model.value.rows.length))
 const projectCount = computed(() => model.value.rows.filter(row => row.projectId !== NON_PROJECT_KEY).length)
 const colors = computed(() => timesheetColors(props.sheet))
 const today = computed(() => todayIn(props.timezone))
@@ -29,12 +38,21 @@ function toggle(projectId: string) {
   expanded.value = next
 }
 async function exportExcel() {
-  if (!props.sheet || exporting.value) return
+  const sheet = props.sheet
+  if (!sheet || !canExport.value || exporting.value) return
   exporting.value = true
   try {
+    if (!await props.confirmExport(sheet) || sheet !== props.sheet || !canExport.value) return
     const days = columns.value.map(column => column.day)
+    const input = {
+      rows: model.value.rows,
+      days,
+      timezone: sheet.timezone,
+      exportedAt: formatTimestamp(new Date(), sheet.timezone),
+      memberScopeLabel: props.hiddenMemberCount ? '当前可见成员' : '全部成员',
+    }
     const { buildProjectHoursWorkbook } = await import('./teamProjectHoursExcel')
-    const blob = await buildProjectHoursWorkbook({ rows: model.value.rows, days, timezone: props.sheet.timezone, exportedAt: formatTimestamp(new Date(), props.timezone) })
+    const blob = await buildProjectHoursWorkbook(input)
     if (await saveExportFile(blob, exportFileName(`项目工时 ${days[0]}至${days[days.length - 1]}`, 'xlsx'), XLSX_TYPE)) ElMessage.success('已导出 Excel')
   } catch (reason) { ElMessage.error(reason instanceof Error && reason.message ? reason.message : '导出失败，请重试') }
   finally { exporting.value = false }
@@ -52,10 +70,14 @@ async function exportExcel() {
         :timezone="timezone"
       />
       <div class="team-toolbar__end">
+        <TeamHiddenMembersButton
+          :count="hiddenMemberCount"
+          @click="emit('editVisibility')"
+        />
         <el-button
           :icon="Download"
           :loading="exporting"
-          :disabled="!sheet || loading || !model.rows.length"
+          :disabled="!canExport"
           text
           @click="exportExcel"
         >
@@ -216,7 +238,19 @@ async function exportExcel() {
                 :colspan="columns.length + 3"
                 class="team-empty"
               >
-                当前周期没有记录工时
+                <template v-if="sheet && hiddenMemberCount">
+                  当前范围没有可统计工时
+                  <el-button
+                    type="primary"
+                    text
+                    @click="emit('editVisibility')"
+                  >
+                    调整隐藏名单
+                  </el-button>
+                </template>
+                <template v-else>
+                  当前周期没有记录工时
+                </template>
               </td>
             </tr>
           </tbody>

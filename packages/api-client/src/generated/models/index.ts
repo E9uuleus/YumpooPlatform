@@ -238,6 +238,8 @@ export * from './TeamTimesheetCategoryEntry';
 export * from './TeamTimesheetDay';
 export * from './TeamTimesheetEntry';
 export * from './TeamTimesheetQuery';
+export * from './TeamTimesheetViewSettings';
+export * from './TeamTimesheetViewSettingsUpdate';
 export * from './TeamTimesheetWorkItem';
 export * from './TeamWorkload';
 export * from './TeamWorkloadCounts';
