@@ -1,11 +1,14 @@
 import {
+  HideCompletedEffect,
   type WorkItemDetail,
   type ProjectWorkItemCursorPage,
 } from '@yumpoo/api-client'
 import { enableAutoUnmount, flushPromises } from '@vue/test-utils'
-import { ElMessage } from 'element-plus'
+import { ElDropdown, ElMessage } from 'element-plus'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { state } from './projectWorkItemsTestMocks'
+import { useTimeTracker } from '../../composables/useTimeTracker'
+import ImportFileDrop from '../import/ImportFileDrop.vue'
 import { catalog, item, mountView, page, installWorkItemsTestDefaults, restoreWorkItemsTestGlobals } from './projectWorkItemsTestSupport'
 
 vi.mock('../../onboarding/useOnboarding', async () => (await import('./projectWorkItemsTestMocks')).onboardingModule())
@@ -21,6 +24,31 @@ enableAutoUnmount(afterEach)
 describe('项目级工作项首页 · 新建与草稿', () => {
   beforeEach(installWorkItemsTestDefaults)
   afterEach(restoreWorkItemsTestGlobals)
+
+  it('隐藏已完成并设为不显示时，导入仍按项目成员姓名匹配处理人', async () => {
+    const { preferences } = useTimeTracker()
+    vi.spyOn(preferences, 'value', 'get').mockReturnValue({
+      ...preferences.value, hideCompleted: true, hideCompletedEffect: HideCompletedEffect.Hide,
+    })
+    state.listProjectMembers.mockResolvedValue({
+      items: [{ userId: 'member-1', displayName: '林晓', membershipStatus: 'ACTIVE', employmentStatus: 'ACTIVE', accountStatus: 'ENABLED' }],
+      totalPages: 1,
+    })
+    const wrapper = mountView()
+    await flushPromises()
+    expect(state.listProjectWorkItems).toHaveBeenCalledWith(expect.objectContaining({ status: new Set(['BACKLOG']) }), expect.anything())
+    const menu = wrapper.findAllComponents(ElDropdown).find(item => item.find('[aria-label="更多新增方式"]').exists())!
+    menu.vm.$emit('command', 'import')
+    await flushPromises()
+    wrapper.getComponent(ImportFileDrop).vm.$emit('file', new File(['标题,处理人\n需求,林晓;'], '需求.csv'))
+    await vi.waitFor(() => expect(document.body.textContent).toContain('已读取「需求.csv」'))
+    const next = [...document.body.querySelectorAll<HTMLButtonElement>('.el-dialog__footer button')]
+      .find(button => button.textContent?.trim() === '下一步')!
+    next.click()
+    await flushPromises()
+    const assignee = document.body.querySelector('[aria-label="林晓对应的处理人"]')
+    expect(assignee?.closest('.wi-values__item')?.textContent).toContain('已匹配')
+  })
 
   it('在指定行下插入空白草稿，输入后外部点击才创建并按返回版本定位', async () => {
     state.getProjectWorkItemLabels.mockResolvedValue({ statuses: [

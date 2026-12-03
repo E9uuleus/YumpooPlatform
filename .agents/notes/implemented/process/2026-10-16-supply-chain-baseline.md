@@ -43,6 +43,8 @@ Status: implemented
 
 **Maven enforcer**：`requireJavaVersion [21,)` 与 `requireReleaseDeps` 在 `validate` 阶段执行，后者拒绝 SNAPSHOT 依赖。
 
+OpenAPI Generator 的 npm 锁文件只锁定启动器，实际执行的 JAR 由启动器另行下载。静态检查按仓库记录的版本和 SHA-256 复用 JAR，在每次安装前校验内容。这样共享 runner 遇到 Maven Central 限流时可使用已校验的缓存，首次下载也能从 Google 托管的 Maven Central 镜像取得同一份字节。[校验脚本](../../../../tools/openapi/prepare-generator-jar.sh)及[摘要记录](../../../../tools/openapi/generator-jar.sha256)随版本一起审阅。
+
 ## Alternatives considered
 
 - **Renovate 代替 Dependabot**：规则更灵活，但需要安装第三方 App 并授予写权限；Dependabot 的内建安全更新和分组已满足当前维护策略。
