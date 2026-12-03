@@ -329,6 +329,7 @@ const subitemMovableColumnOrder = props.pagePresentation?.subitemOrder ?? ref<Mo
 const columnWidths = props.pagePresentation?.widths ?? reactive<Record<BuiltInColumnKey, number>>(Object.fromEntries(columns.map(item => [item.key, item.defaultWidth])) as Record<BuiltInColumnKey, number>)
 const hiddenColumns = props.pagePresentation?.hidden ?? ref(new Set<BuiltInColumnKey>())
 let loadRevision = 0
+let workspaceRevision = 0
 let searchTimer: number | undefined
 let tableObserver: IntersectionObserver | undefined
 let activeController: AbortController | undefined
@@ -595,9 +596,9 @@ const unfinishedStatusCodes = computed(() => props.myWork
   ? workflowStatuses.value.filter(status => !isCompletedStatus(tableViewSettings.value.completedStatusCodes,
     status.code, status.statusCategory)).map(status => status.code)
   : null)
-watch(() => unfinishedStatusCodes.value?.join(','), () => {
-  // 我的工作首次读取标签时，loadWorkspace 正在用这些状态加载首屏及成员。
-  if (!props.myWork || !loading.value) void resetCurrentData()
+watch([() => project.value?.id, () => unfinishedStatusCodes.value?.join(',')], ([id, codes], [previousId, previousCodes]) => {
+  // loadWorkspace 已用新项目的状态发起首屏查询，后续筛选变化才需要重新加载工作项。
+  if (id && id === previousId && codes !== previousCodes) void resetCurrentData()
 })
 const groupingSwitching = ref(false)
 const { horizontalPageScrollbar, verticalPageScrollbar, horizontalOverflow, horizontalScrollExtent, verticalScrollExtent,
@@ -1097,7 +1098,7 @@ async function loadMembers(requestedProjectId: string, revision: number): Promis
       page,
       size: 100,
     })
-    if (revision !== loadRevision) return
+    if (revision !== workspaceRevision) return
     loaded.push(...result.items)
     totalPages = result.totalPages
     page += 1
@@ -1331,7 +1332,8 @@ async function refreshCurrentView(): Promise<void> {
 
 async function loadWorkspace(): Promise<void> {
   grouping.stop()
-  const revision = ++loadRevision
+  const revision = ++workspaceRevision
+  loadRevision++
   activeController?.abort()
   activeController = new AbortController()
   // 被取代的请求不会回写加载状态，否则新的表格加载会被当成仍在进行而跳过。
@@ -1356,20 +1358,20 @@ async function loadWorkspace(): Promise<void> {
       workItemsApi.getProjectWorkItemLabels({ projectId: requestedProjectId }),
     ])
     if (props.myWork) await tableSettingsLoaded()
-    if (revision !== loadRevision) return
+    if (revision !== workspaceRevision) return
     project.value = nextProject
     catalog.value = nextCatalog
     labelCatalog.value = nextLabels
     await Promise.all([
       loadMembers(requestedProjectId, revision),
-      selectedView.value === 'kanban' ? loadKanban(revision) : loadTable(null, false, revision),
+      selectedView.value === 'kanban' ? loadKanban() : loadTable(),
     ])
     const revealId = route.query.workItemId
-    if (revision === loadRevision && typeof revealId === 'string') void revealWorkItem(revealId)
+    if (revision === workspaceRevision && typeof revealId === 'string') void revealWorkItem(revealId)
   } catch (reason) {
-    if (revision === loadRevision) error.value = await toApiProblem(reason)
+    if (revision === workspaceRevision) error.value = await toApiProblem(reason)
   } finally {
-    if (revision === loadRevision) loading.value = false
+    if (revision === workspaceRevision) loading.value = false
   }
 }
 
@@ -2167,6 +2169,7 @@ onMounted(() => {
   watch(tableSentinel, (next, previous) => { if (previous) tableObserver?.unobserve(previous); if (next) tableObserver?.observe(next) }, { immediate: true })
 })
 onBeforeUnmount(() => {
+  workspaceRevision++
   loadRevision++
   columnFlip.cancel()
   groupObserver?.disconnect()
