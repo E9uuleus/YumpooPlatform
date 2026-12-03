@@ -55,6 +55,8 @@ static 同时构建 `@yumpoo/monitor-hub` 与 `@yumpoo/monitor-dashboard`，执�
 
 `Static Checks` 与 `Backend Checks` 并行运行，各自把阶段记录与产物（Web dist、OpenAPI 基线；后端 JAR、备份恢复输出）上传为本次运行专用的 artifact；`M0 Portable Gate` 下载两者后执行 portable，阶段记录仍按源码指纹与基线校验。
 
+`Static Checks` 按 `openapitools.json` 和 `tools/openapi/generator-jar.sha256` 的内容缓存 OpenAPI Generator JAR。每次使用前均核对版本和 SHA-256。缓存缺失或损坏时从 Google 托管的 Maven Central 镜像下载，镜像请求失败时回到 Maven Central 原站。升级生成器时同步更新版本和对应 JAR 的 SHA-256。
+
 CI 失败后使用 **Re-run all jobs** 整轮重跑：阶段产物与 handoff 名称都绑定 `github.run_attempt`，只重跑失败任务会因缺少新 attempt 的上游产物而失败。
 
 `M0 Portable Gate` 保持已有必需状态名。`Windows Delivery` 只在 portable 成功后运行。最终 `M0 Windows x64 Gate` 使用 `always()` 检查所有工作任务，逐项要求 `success` 和完成凭据；失败、取消、跳过、未知结果、缺失依赖/凭据均不能通过。工作流结构测试会拒绝新增任务未进入最终门禁、条件性跳过必需命令或 `continue-on-error`。
