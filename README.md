@@ -1,70 +1,70 @@
+<div align="center">
+
+<img src="frontend/web-app/public/brand/mark.png" width="96" alt="YumpooPlatform 标志">
+
 # YumpooPlatform
 
-面向团队的项目协作平台，提供项目与工作项管理、成员协作和企业微信身份接入。后端采用单部署的模块化单体，浏览器与 Electron 桌面端共用同一套在线 Vue SPA；桌面端需要连接服务端。
+面向团队的项目协作与工时平台，项目、工作项、讨论和工时都在一个工作空间里
 
-部署后访问 `/docs` 查看产品与架构文档，源文件在 [frontend/web-app/src/docs-site/content/](frontend/web-app/src/docs-site/content/sections.ts)。
+[![CI](https://github.com/E9uuleus/YumpooPlatform/actions/workflows/m0-18-ci.yml/badge.svg?branch=dev)](https://github.com/E9uuleus/YumpooPlatform/actions/workflows/m0-18-ci.yml)
+[![Release](https://img.shields.io/github/v/release/E9uuleus/YumpooPlatform?label=release)](https://github.com/E9uuleus/YumpooPlatform/releases)
+[![License](https://img.shields.io/github/license/E9uuleus/YumpooPlatform)](LICENSE)
 
-## 主要功能
+![Java 21](https://img.shields.io/badge/Java-21-437291?logo=openjdk&logoColor=white)
+![Spring Boot 4](https://img.shields.io/badge/Spring%20Boot-4-6DB33F?logo=springboot&logoColor=white)
+![Vue 3](https://img.shields.io/badge/Vue-3-4FC08D?logo=vuedotjs&logoColor=white)
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)
+![Electron](https://img.shields.io/badge/Electron-47848F?logo=electron&logoColor=white)
+![PostgreSQL 17](https://img.shields.io/badge/PostgreSQL-17-4169E1?logo=postgresql&logoColor=white)
 
-- 项目、成员和工作项类别管理，表格与看板视图、筛选和排序。
-- 工作项父子关系与跨项目关联、富文本讨论、成员提及、附件和活动记录。
-- 企业微信扫码登录、通讯录同步、成员账号与平台角色管理。
-- 平台管理员运维中心：主机指标、会话、运行日志和告警。
+[功能特性](#功能特性) · [界面预览](#界面预览) · [快速开始](#快速开始) · [架构](#架构) · [文档](#文档) · [参与贡献](#参与贡献)
+
+![项目工作项表格，可以直接在单元格里修改状态、优先级和开始计时](.github/assets/readme-work-items.png)
+
+</div>
+
+## 功能特性
+
+- **项目与工作项**：表格和看板两种视图，支持分组、筛选、多列排序、子项和跨项目连接，可从 Excel 或 CSV 导入。
+- **工时记录**：一键计时，也可以同时计时多项；在月历和时间线里查看、补录和调整。
+- **统计报表**：可拖拽布局的仪表板和自定义图表，按成员、项目查看工时与加班，导出 PDF 或 Excel。
+- **协作与通知**：富文本描述、两级讨论、@提及、附件和修改历史，收件箱集中处理通知。
+- **桌面客户端**：Windows 端提供悬浮计时、托盘快捷工时和自动更新。
+- **管理与运维**：企业微信扫码登录与通讯录同步，角色权限、工作日历、活动日志，以及主机指标、运行日志和告警。
+
+## 界面预览
+
+| 我的一天：在时间线上补录工时 | 工时月历：每天合计与项目分布 |
+| :---: | :---: |
+| ![我的一天时间线，选中空白时段后选择工作项补录](frontend/web-app/src/docs-site/content/screenshots/first-day-fill.png) | ![我的工时月历，每天显示合计时长和项目占比](frontend/web-app/src/docs-site/content/screenshots/first-day-month.png) |
+| **工作台：待办、项目与本月工时** | **公司管理：成员、日志与企业微信状态** |
+| ![工作台首页，列出我的工作项、项目进度和工时日历](frontend/web-app/src/docs-site/content/screenshots/first-day-home.png) | ![公司管理概览，显示项目、成员、活动日志和企业微信配置状态](frontend/web-app/src/docs-site/content/screenshots/admin-overview.png) |
 
 ## 技术栈
 
-| 层面 | 技术 |
+| 层 | 技术 |
 | --- | --- |
-| 后端 | Java 21、Spring Boot 4.1.0、Spring Security、Spring JDBC、Flyway |
-| Web | Vue 3.5、TypeScript 5.9、Vite 8.2、Element Plus 2.14、Tiptap 3 |
-| 桌面端 | Electron 43.3、TypeScript，独立 main / preload 与受限 IPC 桥 |
-| 数据库 | PostgreSQL 17.10，业务数据位于 `yumpoo` schema |
-| 工具与契约 | pnpm workspace、Maven Wrapper 3.10.0、OpenAPI 3.0.3、生成式 TypeScript Fetch 客户端 |
-| 测试 | Vitest、Node test runner、JUnit、ArchUnit、Testcontainers |
+| 后端 | Java 21、Spring Boot 4、Spring Security、Spring JDBC、Flyway |
+| Web | Vue 3、TypeScript、Vite、Element Plus、Tiptap |
+| 桌面端 | Electron，加载同一套 Web 应用 |
+| 数据库 | PostgreSQL 17 |
+| 契约 | OpenAPI 3、JSON Schema 事件契约、自动生成的 TypeScript 客户端 |
+| 测试 | JUnit、ArchUnit、Testcontainers、Vitest、Playwright |
+| 交付与监控 | GitHub Actions、Nginx、Prometheus、Grafana |
 
-依赖精确版本以各目录的 `package.json`、根目录 `pnpm-lock.yaml` 和 [backend/pom.xml](backend/pom.xml) 为准。
+## 快速开始
 
-## 环境要求
+需要 [Node.js 24.14](.node-version)、pnpm 11.16、JDK 21 和 Docker。以下命令在 Windows PowerShell 中从仓库根目录执行。
 
-- Node.js **24.14.0**、pnpm **11.16.0**；未安装 pnpm 时执行 `npm install -g pnpm@11.16.0`。
-- JDK **21**，正确设置 `JAVA_HOME`；Maven 由 Wrapper 下载，无需单独安装。
-- PostgreSQL **17.10**，可使用本机实例或 Docker 容器。
-- 后端集成测试与完整验证需要 Docker **Linux containers**，用于运行 PostgreSQL Testcontainers。
-- Windows 生产部署与桌面打包使用 **Windows x64 / PowerShell**。
-
-以下命令以 Windows PowerShell 为例，开发与构建命令从仓库根目录执行。macOS / Linux 的后端命令使用 `./backend/mvnw` 替代 `.\backend\mvnw.cmd`。
-
-## 项目结构
-
-```text
-backend/                 Spring Boot 后端、数据库迁移与测试
-frontend/web-app/        Vue Web 应用
-desktop/desktop-shell/   Electron 主进程与 preload
-packages/               API 客户端与共享 preload 类型契约
-contracts/              OpenAPI、事件 Schema 与契约样例
-deployment/windows/     Windows 部署模板、维护脚本与运行手册
-tools/                  契约生成、架构检查、CI 与打包工具
-scripts/                文档链接与 Agent Note 校验
-.agents/notes/           活动决策记录与冻结历史
-```
-
-`docs/` 用于本地文档与原型导出，受 Git 忽略规则保护，不随仓库分发。
-
-后端代码由 Spotless 统一格式，提交前运行 `.\backend\mvnw.cmd -f backend/pom.xml spotless:apply`。
-
-## 本地运行
-
-### 1. 获取代码与安装依赖
+**1. 获取代码并安装依赖**
 
 ```powershell
-git clone --branch dev https://github.com/E9uuleus/YumpooPlatform.git
-Set-Location YumpooPlatform
+git clone https://github.com/E9uuleus/YumpooPlatform.git
+cd YumpooPlatform
 pnpm install --frozen-lockfile
 ```
 
-### 2. 准备数据库
-
-已有 PostgreSQL 实例时，创建 UTF-8 数据库并在下一步填写连接信息。也可启动一个独立的本地开发容器：
+**2. 启动数据库**
 
 ```powershell
 docker run --name yumpoo-postgres --detach `
@@ -76,11 +76,9 @@ docker run --name yumpoo-postgres --detach `
   postgres:17.10-alpine
 ```
 
-该密码仅用于本机开发示例。容器已创建时使用 `docker start yumpoo-postgres`，数据保存在命名卷中。
+密码只用于本机开发。以后再次使用时运行 `docker start yumpoo-postgres`。
 
-### 3. 启动后端
-
-在同一个 PowerShell 终端配置数据库与本地身份：
+**3. 启动后端**
 
 ```powershell
 $env:SPRING_DATASOURCE_URL = 'jdbc:postgresql://127.0.0.1:5433/yumpoo_platform'
@@ -95,152 +93,122 @@ $env:YUMPOO_LOCAL_AUTH_ENABLED = 'true'
 .\backend\mvnw.cmd -f backend/pom.xml spring-boot:run
 ```
 
-启动时 Flyway 自动创建并迁移 `yumpoo` schema。本地模式预置“本地测试管理员”，授予 `APP_MANAGER` 层级及公司管理能力，首次访问自动建立正常 Session / CSRF 会话，无需企业微信登录。该模式仅允许 `local` profile 与回环地址，不能同时启用企业微信或受控身份提供者。
+<details>
+<summary>macOS / Linux</summary>
 
-另开终端确认服务就绪：
+```bash
+export SPRING_DATASOURCE_URL='jdbc:postgresql://127.0.0.1:5433/yumpoo_platform'
+export SPRING_DATASOURCE_USERNAME='yumpoo_local'
+export SPRING_DATASOURCE_PASSWORD='yumpoo_local_dev'
+export SPRING_FLYWAY_URL="$SPRING_DATASOURCE_URL"
+export SPRING_FLYWAY_USER="$SPRING_DATASOURCE_USERNAME"
+export SPRING_FLYWAY_PASSWORD="$SPRING_DATASOURCE_PASSWORD"
+export SPRING_PROFILES_ACTIVE='local'
+export YUMPOO_LOCAL_AUTH_ENABLED='true'
 
-```powershell
-Invoke-RestMethod 'http://127.0.0.1:8100/actuator/health/liveness'
-Invoke-RestMethod 'http://127.0.0.1:8100/actuator/health/readiness'
+./backend/mvnw -f backend/pom.xml spring-boot:run
 ```
 
-### 4. 启动 Web 与桌面端
+</details>
 
-在仓库根目录的新终端启动 Web：
+首次启动会自动建表。
+
+**4. 启动 Web**
+
+在新的终端运行：
 
 ```powershell
 pnpm dev:web
 ```
 
-浏览器访问 [http://127.0.0.1:18173](http://127.0.0.1:18173)。保持 Web 运行，在另一个终端启动桌面端：
+打开 [http://127.0.0.1:18173](http://127.0.0.1:18173)，会自动以“本地测试管理员”登录，不需要企业微信。想试桌面端，保持 Web 运行，再开一个终端执行 `pnpm dev:desktop`。
 
-```powershell
-pnpm dev:desktop
+端口、环境变量和常见命令见[本地开发](frontend/web-app/src/docs-site/content/start/developer.md)。
+
+## 架构
+
+```mermaid
+flowchart LR
+    Browser["浏览器"] --> Nginx["Nginx<br/>HTTPS"]
+    Desktop["Electron 桌面端"] --> Nginx
+    Nginx -- "/" --> Web["Vue 应用<br/>静态资源"]
+    Nginx -- "/api" --> Server["Spring Boot<br/>模块化单体"]
+    Server --> Database[("PostgreSQL")]
+    Server <--> WeCom["企业微信<br/>登录与通讯录"]
 ```
 
-| 服务 | 默认地址 |
-| --- | --- |
-| 后端 | `http://127.0.0.1:8100` |
-| Web 开发服务器 | `http://127.0.0.1:18173` |
-| Web 构建预览 | `http://127.0.0.1:18174` |
-| Electron | 加载 Web 地址，不额外监听端口 |
+后端只有一个部署单元，内部分为 12 个模块。每个模块有 `api`、`application`、`domain`、`infrastructure` 四层，跨模块只能调用对方的 `api` 层。
 
-Vite 将 `/api` 代理至后端。修改 `YUMPOO_SERVER_PORT` 后，需同步修改 [vite.config.ts](frontend/web-app/vite.config.ts) 中的代理目标。
+### 设计亮点
 
-### 端到端冒烟（本地）
+| 要解决的问题 | 做法 | 代码与说明 |
+| --- | --- | --- |
+| 同时计时多项，合计不能超过实际时间 | 按所有计时的起止点切段，每段时长按当时的项数平均计入 | [TimeShareCalculator](backend/src/main/java/com/yumpoo/platform/workitem/application/time/TimeShareCalculator.java) · [决策记录](.agents/notes/implemented/architecture/2026-10-14-parallel-time-tracking.md) |
+| 数据已保存，事件却丢失或重复处理 | 事务 Outbox：事件与业务数据同事务写入，用 `SKIP LOCKED` 和租约认领，按消费回执去重 | [JdbcOutboxRepository](backend/src/main/java/com/yumpoo/platform/foundation/infrastructure/outbox/JdbcOutboxRepository.java) · [说明](frontend/web-app/src/docs-site/content/architecture/events-and-outbox.md) |
+| 重试造成重复提交，多人编辑互相覆盖 | 创建与命令请求带 `Idempotency-Key`，修改请求用 `If-Match` 校验版本 | [IdempotentCommandExecutor](backend/src/main/java/com/yumpoo/platform/foundation/application/idempotency/IdempotentCommandExecutor.java) · [HTTP 约定](frontend/web-app/src/docs-site/content/architecture/api-contracts.md#http-约定) |
+| 单体应用里模块互相缠绕 | 把允许的依赖写成 ArchUnit 测试，越界调用直接构建失败 | [ArchitectureRules](backend/src/test/java/com/yumpoo/platform/architecture/ArchitectureRules.java) · [模块说明](frontend/web-app/src/docs-site/content/architecture/backend-modules.md) |
+| 新版本出问题时要能快速回退 | 数据库迁移默认只新增，CI 按白名单检查 SQL，破坏性变更须登记例外 | [migration-policy](tools/ci/migration-policy.mjs) · [决策记录](.agents/notes/implemented/data/2026-10-15-rollback-safe-migrations.md) |
+| 服务器宕机时自己发不出告警 | 监控中心部署在另一台主机，上报带 HMAC 签名并防重放，通知落库去重 | [monitor-hub](packages/monitor-hub) · [部署手册](deployment/monitoring/README.md) |
 
-前置条件：Docker 可运行 Linux 容器、Java 21、已安装的系统 Edge（Windows 默认）或 Chrome，以及已构建的后端 JAR。在仓库根目录执行：
+### 项目结构
 
-```powershell
-.\backend\mvnw.cmd -f backend/pom.xml -DskipTests package
-pnpm test:e2e
-pnpm test:e2e -- --skip-web-build
+```text
+backend/                     Spring Boot 后端、数据库迁移与测试
+frontend/web-app/            Vue Web 应用与文档站
+frontend/monitor-dashboard/  监控中心前端
+desktop/desktop-shell/       Electron 主进程与 preload
+packages/                    API 客户端、桌面桥类型契约、监控中心服务
+contracts/                   OpenAPI、事件 Schema 与契约样例
+deployment/                  Windows 部署与异机监控
+tools/                       契约生成、架构检查、CI 与发布工具
+.agents/notes/               长期决策记录
 ```
 
-默认命令构建 Web，启动独立的 PostgreSQL 容器、后端和 Web preview，依次检查首页登录、创建项目、工作项详情、我的一天、收件箱、管理后台和文档中心。运行前需释放 8100、18174 端口；正常结束、失败或收到 Ctrl+C / SIGTERM 时，自动停止本次启动的进程树并删除容器。`--skip-web-build` 复用已有 Web 构建，其他参数转交 Playwright，例如 `pnpm test:e2e -- --headed`。
-
-- `YUMPOO_E2E_BASE_URL`：指向已运行的测试环境；设置后不构建或启动服务，也不清理该环境。用例会创建一个带时间戳的项目和工作项，环境需提供“本地测试管理员”身份。
-- `YUMPOO_E2E_BROWSER`：系统浏览器 channel，例如 `msedge` 或 `chrome`；不下载浏览器二进制。
-
-服务日志在 `out/e2e/logs/`，HTML 报告在 `out/e2e/report/`，失败时的截图与 trace 在 `out/e2e/results/`。CI 的 portable 阶段也会运行同一组用例。
-
-## 常用配置
-
-后端配置基线见 [application.yml](backend/src/main/resources/application.yml)，生产值通过外部配置与环境变量注入。
-
-| 配置 | 用途 |
-| --- | --- |
-| `SPRING_DATASOURCE_URL`、`SPRING_DATASOURCE_USERNAME`、`SPRING_DATASOURCE_PASSWORD` | 应用数据库连接 |
-| `SPRING_FLYWAY_URL`、`SPRING_FLYWAY_USER`、`SPRING_FLYWAY_PASSWORD` | 数据库迁移连接；共享与生产环境使用独立迁移账号 |
-| `SPRING_PROFILES_ACTIVE` | 本地使用 `local`，生产使用 `prod` |
-| `YUMPOO_SERVER_PORT` | 后端端口，默认 `8100` |
-| `YUMPOO_LOCAL_AUTH_ENABLED` | 本地免登录身份开关，默认关闭 |
-| `YUMPOO_SESSION_CURRENT_KEY_VERSION`、`YUMPOO_SESSION_CURRENT_KEY` | 生产会话密钥版本与 Base64 密钥；解码后至少 32 字节 |
-| `YUMPOO_WEB_URL` | Electron 加载地址；开发限定本机 HTTP，发行包要求 HTTPS |
-
-本地附件和上传临时目录默认使用 `out/attachments`、`out/upload-temp`，可分别通过 `YUMPOO_ATTACHMENT_ROOT`、`YUMPOO_UPLOAD_TEMP_ROOT` 配置。附件经类型、宏/ZIP 与完整性检查后发布，无需配置服务端恶意软件扫描器。开发日志默认写入 `out/logs/yumpoo-server.log`，可通过 `YUMPOO_LOG_FILE` 调整。
-
-生产目录以部署模板中的路径为准，配置与 Secret 文件需保存在部署机受保护的目录内。
-
-项目永久删除先要求归档和输入项目编号，默认有30天缓冲期，负责人或企业管理员可在清除开始前撤销。`YUMPOO_PROJECT_DELETION_GRACE_PERIOD`、`YUMPOO_PROJECT_DELETION_REMINDER_LEAD` 分别覆盖缓冲期与提醒提前量（默认 `P30D`、`P1D`）；`yumpoo.projects.deletion.purge-poll-delay` 默认 `1m`，`purge-batch-size` 默认且最大为500。到期清除移除业务数据和无共享引用的物理附件，保留安全审计与治理记录；失败批次依靠持久租约自动续跑。
-
-## 构建与验证
-
-```powershell
-# 构建 Web、共享包与 Electron 代码
-pnpm build
-
-# 构建后端 JAR 并执行单元、集成与架构测试（需要 Docker）
-.\backend\mvnw.cmd -f backend/pom.xml clean verify
-
-# 预览 Web 构建产物
-pnpm --filter @yumpoo/web-app preview
-```
-
-主要产物为 `backend/target/yumpoo-server.jar`、`frontend/web-app/dist/` 和 `desktop/desktop-shell/dist/`。
+## 开发与测试
 
 | 命令 | 用途 |
 | --- | --- |
-| `pnpm run ci` | 按顺序运行全部本机可用 CI 阶段；Windows x64 包含 Windows 交付验证 |
-| `pnpm ci:static` | 文档、契约、代码规范、类型、Node 工作区测试与构建 |
-| `pnpm ci:backend` | 后端完整回归与受限堆内存的附件流式探针 |
-| `pnpm smoke:desktop` | 启动 Electron 验证实际 SPA 加载 |
-| `pnpm doc-sync` | 校验 Markdown 链接、Agent Note 结构与冻结档案完整性 |
+| `pnpm run ci` | 运行本机可用的全部 CI 阶段；注意不是 pnpm 自带的 `pnpm ci` |
+| `pnpm ci:static` | 文档、契约、代码规范、类型检查、前端与工具测试、构建 |
+| `pnpm ci:backend` | 后端单元、集成与架构测试，需要 Docker |
+| `pnpm test:e2e` | 浏览器冒烟测试，需要 Docker 和已打包的后端 JAR |
+| `pnpm build` | 构建 Web、共享包与 Electron 代码 |
 
-统一验证入口使用 **`pnpm run ci`**，避免与 pnpm 自带的 `ci` 命令混淆。完整链路与失败定位见 [CI 与 PR](.github/CI.md)。
+后端约有 1,000 个用例，集成测试用 Testcontainers 启动真实的 PostgreSQL；前端、桌面端与工具约有 1,500 个用例。各阶段的内容与失败排查见 [CI 与 PR](.github/CI.md)。
 
-REST 契约编辑入口是 [contracts/openapi/yumpoo-v1/](contracts/openapi/yumpoo-v1/)。修改分域源文件后运行 `pnpm generate:openapi` 生成 [yumpoo-v1.yaml](contracts/openapi/yumpoo-v1.yaml)，禁止手改生成文件；再执行 `pnpm generate:api-client`，通过 `pnpm check:openapi` 校验。兼容检查、文档和客户端生成继续读取单文件；事件契约使用 `pnpm validate:event-contracts`。`packages/api-client/src/generated/` 由工具生成。
+## 部署
 
-## Windows 部署
+生产环境运行在 Windows 服务器上，Nginx 提供 HTTPS 和静态页面，后端以 Windows 服务运行。在 GitHub 上发布 Release 后，流水线先校验产物来源，再依次备份、切换版本、检查健康状态并观察；开放访问前失败会尝试恢复原版本。
 
-部署目标需要 Windows x64、JDK 21、PostgreSQL 17、Nginx / HTTPS。服务拓扑为：
+- [Windows 部署](deployment/windows/README.md)：打包、从零部署与生产配置
+- [运行手册](deployment/windows/RUNBOOK.md)：发布、首次身份引导、回退与故障排查
+- [异机监控](deployment/monitoring/README.md)：监控中心与告警通知
 
-```text
-浏览器 / Electron → Nginx HTTPS :443
-                    ├─ /api/ → Spring Boot 127.0.0.1:8100
-                    └─ /     → 静态 SPA 127.0.0.1:18173
-```
+## 文档
 
-### 生成服务器与桌面包
+| 想了解 | 从这里开始 |
+| --- | --- |
+| 产品功能与使用 | [什么是 Yumpoo](frontend/web-app/src/docs-site/content/intro/what-is-yumpoo.md)、[5 分钟上手](frontend/web-app/src/docs-site/content/start/first-day.md) |
+| 架构与安全 | [架构总览](frontend/web-app/src/docs-site/content/architecture/overview.md)、[安全设计](frontend/web-app/src/docs-site/content/architecture/security.md) |
+| 参与开发 | [本地开发](frontend/web-app/src/docs-site/content/start/developer.md) |
+| 为什么这样设计 | [决策记录索引](frontend/web-app/src/docs-site/content/architecture/decisions.md) |
 
-在 Windows x64 完成上述构建与验证后执行：
+部署后也可以在站内 `/docs` 查看这些文档，不需要登录。
 
-```powershell
-pnpm package:server:win
-pnpm verify:server:package
+## 参与贡献
 
-pnpm --filter @yumpoo/desktop-shell package:win
-```
+欢迎通过 [Issue](https://github.com/E9uuleus/YumpooPlatform/issues) 反馈问题，或提交 PR：
 
-服务器包位于 `out/m1-15/yumpoo-windows-server-m1-15.zip`，包含当前构建的 JAR、Web、迁移和部署资产，并附带 SHA-256 与产物清单；桌面包位于 `desktop/desktop-shell/out/release/`。服务器产物名称暂时冻结，以兼容发布工具、构建证明与主机引擎。
+1. 从最新的 `dev` 建 `feature/<名称>` 或 `fix/<名称>` 分支。
+2. 提交前运行 `pnpm ci:static`；改了后端，再运行 `pnpm ci:backend`。
+3. 向 `dev` 提交 PR，并按模板填写「发布说明」。
 
-### 配置与启动
+详细规则见[分支与 PR 约定](frontend/web-app/src/docs-site/content/start/developer.md#分支与-pr-约定)。
 
-1. 使用 [数据库初始化脚本](deployment/windows/database/initialize-database.sql) 创建 `yumpoo` 数据库及 `yumpoo_app`、`yumpoo_migrator` 两个独立账号，设置各自密码。
-2. 将服务器包解压到版本目录，准备 `C:/ProgramData/Yumpoo/` 下的配置、Secret、附件、临时目录与日志目录，并设置服务账号权限。
-3. 按目标机修改 [生产配置模板](deployment/windows/config/application-prod.yml) 和 [Nginx 模板](deployment/windows/nginx/yumpoo-wecom.conf)：数据库端口、公开域名、证书和文件路径均需匹配实际环境。
-4. 注入数据库密码、会话密钥及独立的企业微信 OAuth / 通讯录 / 成员资料 Secret，配置可信 IP 与回调地址。首次部署按运行手册执行停服身份引导，创建初始管理员。
+### 开发方式
 
-准备完成后，在部署机前台启动后端（按实际版本目录调整 JAR 路径）：
-
-```powershell
-$env:SPRING_PROFILES_ACTIVE = 'prod'
-$env:SPRING_CONFIG_ADDITIONAL_LOCATION = 'file:C:/ProgramData/Yumpoo/config/,file:C:/ProgramData/Yumpoo/secrets/application-secrets.yml'
-
-java '-Dfile.encoding=UTF-8' -jar 'C:/Program Files/Yumpoo/releases/current/server/yumpoo-server.jar'
-```
-
-启动 Nginx 后，从 HTTPS 域名访问平台；发行桌面端需在启动环境中设置 `YUMPOO_WEB_URL=https://<实际域名>`。生产提供静态 Web 构建产物，预览命令用于本地检查。
-
-首次身份引导、备份、验收与回退步骤见 [Windows 运行手册](deployment/windows/RUNBOOK.md)。目标环境的企业微信、HTTPS 和恢复验收需实际执行，构建或 CI 通过不能替代这些检查。
-
-## 开发约定
-
-- 从最新 `dev` 创建独立任务分支，通过目标为 `dev` 的 PR 集成，并完成代码审查与 CI。
-- 文件统一使用 UTF-8；依赖更新同步维护根目录唯一的 `pnpm-lock.yaml`。
-- 后端模块按 `api / application / domain / infrastructure` 分层；Web 通过生成客户端访问 API，通过共享类型契约调用受限桌面桥。
-- 项目规则见 [AGENTS.md](AGENTS.md)，长期决策见 [Agent Notes](.agents/notes/README.md)。
+项目由 [@E9uuleus](https://github.com/E9uuleus) 独立维护。编码大量使用 Claude Code 和 Codex，需求、架构取舍和验收由维护者负责。协作规则写在 [AGENTS.md](AGENTS.md)，长期决策记录在 [Agent Notes](.agents/notes/README.md)，合并前必须通过 CI。
 
 ## 许可证
 
-[MIT License](LICENSE)
+本项目使用 [MIT 许可证](LICENSE)。
