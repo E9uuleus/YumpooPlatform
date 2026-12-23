@@ -24,11 +24,11 @@ const props = {
   contents: [{ id: 'c-task', code: 'TASK', name: '任务', active: true }] as Content[],
   statuses: [status('NOT_STARTED', '未开始', 10), status('DONE', '已完成', 40)],
   priorities: [priority('HIGH', 'High', 30)],
-  members: [member('u-ma', '马郅昱'), member('u-1', '李刚'), member('u-2', '李刚')],
+  members: [member('u-zhang', '张三'), member('u-1', '李四'), member('u-2', '李四')],
   defaultContentId: 'c-task',
 }
 
-const CSV = '标题,优先级,状态,处理人\n甲,High,已完成,马郅昱;\n乙,,规划中,李刚;\n'
+const CSV = '标题,优先级,状态,处理人\n甲,High,已完成,张三;\n乙,,规划中,李四;\n'
 
 const result = (overrides: Partial<WorkItemImportResult> = {}): WorkItemImportResult => ({
   dryRun: true, createdCount: 2, updatedCount: 0, skippedCount: 0, failedCount: 0, rows: [], ...overrides,
@@ -43,7 +43,7 @@ async function openAtMapping() {
 }
 
 const sameNameSelect = (wrapper: VueWrapper) => wrapper.findAllComponents(ElSelect)
-  .find(item => item.element.closest('.wi-values__item')?.textContent?.includes('李刚'))!
+  .find(item => item.element.closest('.wi-values__item')?.textContent?.includes('李四'))!
 
 const buttons = (): HTMLButtonElement[] => [...document.body.querySelectorAll<HTMLButtonElement>('.el-dialog__footer button')]
 const button = (label: string): HTMLButtonElement => buttons().find(item => item.textContent?.replace(/\s/g, '').startsWith(label.replace(/\s/g, '')))!
@@ -89,7 +89,7 @@ describe('导入工作项弹窗', () => {
     expect(document.body.querySelector('.wi-stat-chips')?.textContent).toContain('不导入 0')
     expect(button('下一步').disabled).toBe(true)
 
-    expect(document.body.querySelector('.is-unresolved')?.closest('li')?.textContent).toContain('李刚')
+    expect(document.body.querySelector('.is-unresolved')?.closest('li')?.textContent).toContain('李四')
     expect(wrapper.exists()).toBe(true)
   })
 
@@ -113,7 +113,7 @@ describe('导入工作项弹窗', () => {
       dryRun: true, duplicateMode: 'SKIP', fields: ['STATUS', 'PRIORITY', 'ASSIGNEES'],
     })
     expect(first.workItemImportRequest.rows).toEqual([
-      expect.objectContaining({ rowNumber: 2, title: '甲', statusCode: 'DONE', priority: 'HIGH', assigneeUserIds: ['u-ma'], contentId: 'c-task' }),
+      expect.objectContaining({ rowNumber: 2, title: '甲', statusCode: 'DONE', priority: 'HIGH', assigneeUserIds: ['u-zhang'], contentId: 'c-task' }),
       expect.objectContaining({ rowNumber: 3, title: '乙', statusCode: 'NOT_STARTED', priority: null, assigneeUserIds: ['u-2'] }),
     ])
     expect(button('导入 2 项').disabled).toBe(false)

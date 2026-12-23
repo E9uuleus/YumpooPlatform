@@ -37,11 +37,11 @@ const HEADER: SheetCell[] = ['ID', '标题', '优先级', '状态', '处理人',
 /** 按原平台导出的样子构造：子项标题缩进 8 个空格、英文优先级、分号结尾的处理人、父需求填父项标题。 */
 const SHEET: SheetCell[][] = [
   HEADER,
-  ['1', 'BCS 项目周会', 'High', '已完成', '李嘉豪;', null, null, 2, '任务', null],
-  ['2', '开发进度跟进', 'Medium', '进行中', '马郅昱;李刚;', '2026-10-31', null, 0.5, '任务', null],
-  ['3', '开发进度跟进', 'Medium', '已完成', '李刚;', '2026-10-31', null, 1, '任务', null],
-  ['4', '服务器升级', 'Urgent', '规划中', '马郅昱;', '2026/11/2', null, 5.5, '需求', null],
-  ['5', '        升级前备份', 'Low', '已实现', '马郅昱;', '下周五', '服务器升级', 2, '任务', null],
+  ['1', '项目周会', 'High', '已完成', '王五;', null, null, 2, '任务', null],
+  ['2', '开发进度跟进', 'Medium', '进行中', '张三;李四;', '2026-10-31', null, 0.5, '任务', null],
+  ['3', '开发进度跟进', 'Medium', '已完成', '李四;', '2026-10-31', null, 1, '任务', null],
+  ['4', '服务器升级', 'Urgent', '规划中', '张三;', '2026/11/2', null, 5.5, '需求', null],
+  ['5', '        升级前备份', 'Low', '已实现', '张三;', '下周五', '服务器升级', 2, '任务', null],
   [null, null, null, null, null, null, null, null, null, null],
   ['6', '        升级后验证', null, '开发中', '', null, '服务器升级', 3.5, '需求', null],
 ]
@@ -65,10 +65,10 @@ const SOURCE: ImportCatalogSource = {
     { code: 'URGENT', displayName: 'Urgent', active: true, sortOrder: 40 },
   ],
   members: [
-    { userId: 'u-li-jh', displayName: '李嘉豪', membershipStatus: 'ACTIVE', employmentStatus: 'ACTIVE', accountStatus: 'ENABLED' },
-    { userId: 'u-ma', displayName: '马郅昱', membershipStatus: 'ACTIVE', employmentStatus: 'ACTIVE', accountStatus: 'ENABLED' },
-    { userId: 'u-li-g1', displayName: '李刚', membershipStatus: 'ACTIVE', employmentStatus: 'ACTIVE', accountStatus: 'ENABLED' },
-    { userId: 'u-li-g2', displayName: '李刚', membershipStatus: 'ACTIVE', employmentStatus: 'ACTIVE', accountStatus: 'ENABLED' },
+    { userId: 'u-wang', displayName: '王五', membershipStatus: 'ACTIVE', employmentStatus: 'ACTIVE', accountStatus: 'ENABLED' },
+    { userId: 'u-zhang', displayName: '张三', membershipStatus: 'ACTIVE', employmentStatus: 'ACTIVE', accountStatus: 'ENABLED' },
+    { userId: 'u-li-1', displayName: '李四', membershipStatus: 'ACTIVE', employmentStatus: 'ACTIVE', accountStatus: 'ENABLED' },
+    { userId: 'u-li-2', displayName: '李四', membershipStatus: 'ACTIVE', employmentStatus: 'ACTIVE', accountStatus: 'ENABLED' },
     { userId: 'u-gone', displayName: '已移出', membershipStatus: 'REMOVED', employmentStatus: 'ACTIVE', accountStatus: 'ENABLED' },
     { userId: 'u-left', displayName: '已离职', membershipStatus: 'ACTIVE', employmentStatus: 'INACTIVE', accountStatus: 'ENABLED' },
   ],
@@ -162,9 +162,9 @@ describe('collectValues', () => {
   it('处理人按分隔符拆分后统计，每行同名只算一次', () => {
     const { table, settings } = load()
     expect(collectValues(table, settings.mapping.assignees!, 'assignees')).toEqual([
-      { key: '李嘉豪', label: '李嘉豪', count: 1 },
-      { key: '马郅昱', label: '马郅昱', count: 3 },
-      { key: '李刚', label: '李刚', count: 2 },
+      { key: '王五', label: '王五', count: 1 },
+      { key: '张三', label: '张三', count: 3 },
+      { key: '李四', label: '李四', count: 2 },
     ])
     expect(splitNames('甲;乙；丙, 丁，戊、己　庚 ;')).toEqual(['甲', '乙', '丙', '丁', '戊', '己', '庚'])
   })
@@ -204,7 +204,7 @@ describe('取值解析', () => {
 
   it('处理人只在有效成员里匹配：已移出、已离职的当作匹配不到', () => {
     const { catalog, settings } = load()
-    expect(resolveAssignee(catalog, settings, '马郅昱')).toEqual({ kind: 'resolved', userId: 'u-ma' })
+    expect(resolveAssignee(catalog, settings, '张三')).toEqual({ kind: 'resolved', userId: 'u-zhang' })
     expect(resolveAssignee(catalog, settings, '已移出')).toEqual({ kind: 'resolved', userId: null })
     expect(resolveAssignee(catalog, settings, '已离职')).toEqual({ kind: 'resolved', userId: null })
     expect(resolveAssignee(catalog, settings, '陌生人')).toEqual({ kind: 'resolved', userId: null })
@@ -212,14 +212,14 @@ describe('取值解析', () => {
 
   it('同名的多位成员必须手动选择，选定前「下一步」不可用', () => {
     const { table, catalog, settings } = load()
-    expect(resolveAssignee(catalog, settings, '李刚')).toMatchObject({ kind: 'ambiguous' })
-    expect(unresolvedAssigneeNames(table, catalog, settings)).toEqual(['李刚'])
+    expect(resolveAssignee(catalog, settings, '李四')).toMatchObject({ kind: 'ambiguous' })
+    expect(unresolvedAssigneeNames(table, catalog, settings)).toEqual(['李四'])
     expect(canLeaveMapping(table, catalog, settings)).toBe(false)
 
-    const chosen = { ...settings, choices: setChoice(settings.choices, 'assignees', '李刚', 'u-li-g2') }
-    expect(resolveAssignee(catalog, chosen, '李刚')).toEqual({ kind: 'resolved', userId: 'u-li-g2' })
+    const chosen = { ...settings, choices: setChoice(settings.choices, 'assignees', '李四', 'u-li-2') }
+    expect(resolveAssignee(catalog, chosen, '李四')).toEqual({ kind: 'resolved', userId: 'u-li-2' })
     expect(canLeaveMapping(table, catalog, chosen)).toBe(true)
-    expect(canLeaveMapping(table, catalog, { ...settings, choices: setChoice(settings.choices, 'assignees', '李刚', null) })).toBe(true)
+    expect(canLeaveMapping(table, catalog, { ...settings, choices: setChoice(settings.choices, 'assignees', '李四', null) })).toBe(true)
   })
 
   it('处理人列未映射时不要求选择；标题未映射时「下一步」不可用', () => {
@@ -240,7 +240,7 @@ describe('countUnrecognizedDueDates', () => {
 describe('buildImportRequest', () => {
   const resolved = (): ReturnType<typeof load> => {
     const loaded = load()
-    return { ...loaded, settings: { ...loaded.settings, choices: setChoice(loaded.settings.choices, 'assignees', '李刚', 'u-li-g1') } }
+    return { ...loaded, settings: { ...loaded.settings, choices: setChoice(loaded.settings.choices, 'assignees', '李四', 'u-li-1') } }
   }
 
   it('字段路径使用请求下标还原文件行号和字段名', () => {
@@ -260,10 +260,10 @@ describe('buildImportRequest', () => {
     ])
     expect(request.rows).toHaveLength(6)
     expect(request.rows[0]).toEqual({
-      rowNumber: 2, title: 'BCS 项目周会', contentId: 'c-task', statusCode: 'DONE', priority: 'HIGH',
-      assigneeUserIds: ['u-li-jh'], dueDate: null, parentTitle: null, notes: null,
+      rowNumber: 2, title: '项目周会', contentId: 'c-task', statusCode: 'DONE', priority: 'HIGH',
+      assigneeUserIds: ['u-wang'], dueDate: null, parentTitle: null, notes: null,
     })
-    expect(request.rows[1]).toMatchObject({ assigneeUserIds: ['u-ma', 'u-li-g1'], dueDate: new Date('2026-10-31T00:00:00.000Z') })
+    expect(request.rows[1]).toMatchObject({ assigneeUserIds: ['u-zhang', 'u-li-1'], dueDate: new Date('2026-10-31T00:00:00.000Z') })
     expect(request.rows[3]).toMatchObject({ rowNumber: 5, title: '服务器升级', contentId: 'c-req', statusCode: 'NOT_STARTED', priority: 'URGENT' })
     expect(request.rows[4]).toMatchObject({
       rowNumber: 6, title: '升级前备份', statusCode: 'NOT_STARTED', priority: 'LOW', dueDate: null, parentTitle: '服务器升级',
@@ -285,7 +285,7 @@ describe('buildImportRequest', () => {
     const request = buildImportRequest(table, catalog, only, WorkItemImportDuplicateMode.Update, false)
     expect(request.fields).toEqual([])
     expect(request.rows[0]).toEqual({
-      rowNumber: 2, title: 'BCS 项目周会', contentId: 'c-task', statusCode: 'NOT_STARTED', priority: null,
+      rowNumber: 2, title: '项目周会', contentId: 'c-task', statusCode: 'NOT_STARTED', priority: null,
       assigneeUserIds: [], dueDate: null, parentTitle: null, notes: null,
     })
   })

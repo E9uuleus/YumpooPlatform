@@ -105,7 +105,7 @@ for (const packagedFile of await collectRegularFiles(serverRoot)) {
   assert(relative !== 'windows/secrets/initial-identity-bootstrap.json', '服务器包混入真实首次引导输入')
   if (isTextAsset(relative)) {
     const content = fs.readFileSync(packagedFile, 'utf8')
-    assert(!/wwb496fdc488200f8f|m115-private-|sensitive-(?:app-manager|company-admin)-id|BEGIN (?:RSA |EC )?PRIVATE KEY/iu.test(content),
+    assert(!/\bww[0-9a-f]{16}\b|m115-private-|sensitive-(?:app-manager|company-admin)-id|BEGIN (?:RSA |EC )?PRIVATE KEY/iu.test(content),
       `服务器包文本资产包含敏感标识或凭据：${relative}`)
     assert(!/__Host-yumpoo-(?:session|csrf)=[^;\s]+/iu.test(content), `服务器包文本资产包含 Cookie 值：${relative}`)
   }
