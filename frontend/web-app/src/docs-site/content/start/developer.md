@@ -58,6 +58,20 @@ Vite 把 `/api` 代理到后端。确认后端就绪：
 Invoke-RestMethod 'http://127.0.0.1:8100/actuator/health/readiness'
 ```
 
+### 常用环境变量
+
+| 变量 | 用途 |
+|---|---|
+| `SPRING_DATASOURCE_*` | 应用数据库连接 |
+| `SPRING_FLYWAY_*` | 数据库迁移连接；启动时自动建表并迁移 |
+| `YUMPOO_LOCAL_AUTH_ENABLED` | 本地免登录身份，默认关闭 |
+| `YUMPOO_SERVER_PORT` | 后端端口，默认 `8100`；修改后要同步改 [vite.config.ts](../../../../../../frontend/web-app/vite.config.ts) 的代理目标 |
+| `YUMPOO_WEB_URL` | 开发时 Electron 加载的地址，默认是 Web 开发服务器，只允许本机 HTTP；安装包不读取它 |
+| `YUMPOO_ATTACHMENT_ROOT`、`YUMPOO_UPLOAD_TEMP_ROOT` | 附件与上传临时目录，默认 `out/attachments`、`out/upload-temp` |
+| `YUMPOO_LOG_FILE` | 开发日志，默认 `out/logs/yumpoo-server.log` |
+
+其余默认值见 [application.yml](../../../../../../backend/src/main/resources/application.yml)。
+
 ## 常用命令
 
 | 命令 | 作用 |
@@ -69,6 +83,8 @@ Invoke-RestMethod 'http://127.0.0.1:8100/actuator/health/readiness'
 | `.\backend\mvnw.cmd -f backend/pom.xml spotless:apply` | 按统一格式排列后端 Java 代码；`ci:backend` 先检查格式，不符合即失败 |
 | `pnpm generate:openapi` | 把 `contracts/openapi/yumpoo-v1/` 的分域源合并成 `yumpoo-v1.yaml` |
 | `pnpm generate:api-client` | 由 OpenAPI 生成 TypeScript API 客户端 |
+| `pnpm validate:event-contracts` | 校验事件契约与金样例 |
+| `pnpm smoke:desktop` | 启动 Electron，确认能加载 Web 应用 |
 | `pnpm doc-sync` | 校验 Markdown 链接与 Agent Note 结构 |
 
 改了 OpenAPI 分域源后，先 `generate:openapi`，再 `generate:api-client`，两份生成物都要提交。详见 [API 契约与客户端生成](../architecture/api-contracts.md)。
@@ -78,7 +94,10 @@ Invoke-RestMethod 'http://127.0.0.1:8100/actuator/health/readiness'
 `pnpm test:e2e` 用系统 Edge 或 Chrome 跑一组串行的浏览器冒烟用例：构建 Web，启动独立的 PostgreSQL 容器、后端 JAR 和 Web 预览，任何控制台错误、页面错误或接口 5xx 都会让用例失败。
 
 - 前置：Docker、已打包的后端 JAR（`.\backend\mvnw.cmd -f backend/pom.xml -DskipTests package`）、系统 Edge 或 Chrome；运行前释放 8100 和 18174 端口。
-- `pnpm test:e2e -- --skip-web-build` 复用已有的 Web 构建。
+- `pnpm test:e2e -- --skip-web-build` 复用已有的 Web 构建；其他参数转交 Playwright，例如 `pnpm test:e2e -- --headed`。
+- `YUMPOO_E2E_BASE_URL` 指向已运行的测试环境：设置后不构建、不启动也不清理服务。用例会在那里创建一个带时间戳的项目和工作项，环境需提供“本地测试管理员”身份。
+- `YUMPOO_E2E_BROWSER` 选择系统浏览器，例如 `msedge` 或 `chrome`。
+- 服务日志在 `out/e2e/logs/`，HTML 报告在 `out/e2e/report/`，失败时的截图与 trace 在 `out/e2e/results/`。结束、失败或中断时，会自动停止本次启动的服务并删除容器。
 - CI 的 portable 阶段也会运行同一组用例。
 
 ## 仓库目录速览
@@ -99,5 +118,6 @@ Invoke-RestMethod 'http://127.0.0.1:8100/actuator/health/readiness'
 - 所有变更都经 PR 合入：功能与修复 PR 指向 `dev` 并 squash 合并；不能直接推送 `dev` 或 `main`。
 - PR 正文必须有「## 发布说明」段，每行 `- 类别｜范围：描述`，面向使用者书写；没有可见影响时只写 `- 无`。
 - 提交信息格式：`<type>(<scope>): <变更内容> (<步骤编号>)`。
+- 更新依赖时，同步提交根目录唯一的 `pnpm-lock.yaml`。
 
 完整流程见 [交付与发布](../architecture/delivery.md)。
